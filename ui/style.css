@@ -854,3 +854,9 @@ body.kiwin .brand small{display:none}
 [data-theme=light] .sb-said b,[data-theme=bluewhite] .sb-said b{color:#8a4b00}
 [data-theme=light] .sb-ok,[data-theme=bluewhite] .sb-ok{color:#0b7a4b}
 [data-theme=light] .sb-tbl input.t,[data-theme=bluewhite] .sb-tbl input.t{color:var(--a)}
+
+.seg.wrap{flex-wrap:wrap}.seg.wrap button{flex:1 1 auto;padding:0 12px;min-width:84px}
+.cam-box{grid-template-columns:1fr}
+.cam-box .sliders.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.cam-box .seg.wrap button{flex:0 1 auto;min-width:96px}
+.theme-wait .splash{opacity:0}

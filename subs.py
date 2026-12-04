@@ -68,38 +68,68 @@ class SubModel:
     def download(self):
         if self.dl['state'] == 'running':
             return
-        self.dl = {'state': 'running', 'percent': 0, 'error': ''}
+        self.dl = {'state': 'running', 'percent': 0, 'error': '', 'phase': 'Verbinde mit dem Server …', 'mb': 0, 'total_mb': self.spec['mb'], 'speed': 0.0}
         threading.Thread(target=self._download, daemon=True).start()
 
     def _download(self):
+        """Lädt die Dateien mit Wiederaufnahme (Range) und bis zu 6 Versuchen; zeigt MB und Tempo."""
+        import time
         base = 'https://huggingface.co/%s/resolve/main/' % self.spec['repo']
+        sizes = {'model.bin': self.spec['mb'] * 1_000_000}
+        total = sum(sizes.get(f, 1_000_000) for f in self.spec['files'])
+        done, t0, last = 0, time.time(), [time.time(), 0]
+        self.dl.update(phase='Verbinde mit dem Server …', mb=0, total_mb=self.spec['mb'], speed=0.0)
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
-            sizes = {'model.bin': self.spec['mb'] * 1_000_000}
-            total = sum(sizes.get(f, 1_000_000) for f in self.spec['files'])
-            done = 0
             for name in self.spec['files']:
                 dest = self.folder / name
                 if dest.is_file() and dest.stat().st_size > 0:
                     done += sizes.get(name, 1_000_000)
                     continue
                 part = dest.with_suffix(dest.suffix + '.part')
-                req = urllib.request.Request(base + name, headers={'User-Agent': 'ffmpeg_encode-Studio'})
-                with urllib.request.urlopen(req, timeout=60) as r, open(part, 'wb') as f:
-                    real = int(r.headers.get('Content-Length') or 0) or sizes.get(name, 1_000_000)
-                    got = 0
-                    while True:
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        got += len(chunk)
-                        self.dl['percent'] = int((done + got) / max(total, 1) * 100) if name == 'model.bin' else self.dl['percent']
+                err = None
+                for attempt in range(6):
+                    try:
+                        have = part.stat().st_size if part.is_file() else 0
+                        hdr = {'User-Agent': 'ffmpeg_encode-Studio'}
+                        if have:
+                            hdr['Range'] = 'bytes=%d-' % have
+                        with urllib.request.urlopen(urllib.request.Request(base + name, headers=hdr), timeout=30) as r:
+                            if have and r.status != 206:      # Server kann nicht fortsetzen -> von vorn
+                                have = 0
+                            clen = int(r.headers.get('Content-Length') or 0)
+                            real = (clen + have) if clen else sizes.get(name, 1_000_000)
+                            sizes[name] = real
+                            total = sum(sizes.get(f, 1_000_000) for f in self.spec['files'])
+                            got = have
+                            with open(part, 'ab' if have else 'wb') as f:
+                                while True:
+                                    chunk = r.read(1 << 18)
+                                    if not chunk:
+                                        break
+                                    f.write(chunk)
+                                    got += len(chunk)
+                                    now = time.time()
+                                    if now - last[0] >= 0.5:
+                                        sp = (got - last[1]) / max(now - last[0], 1e-3) / 1e6 if last[1] <= got else 0.0
+                                        last[0], last[1] = now, got
+                                        self.dl.update(percent=round((done + got) / max(total, 1) * 100, 1), phase='',
+                                                       mb=int((done + got) / 1e6), total_mb=int(total / 1e6), speed=round(sp, 1))
+                        if clen and part.stat().st_size < real:
+                            raise IOError('Verbindung unterbrochen')
+                        err = None
+                        break
+                    except Exception as ex:  # noqa: BLE001
+                        err = ex
+                        self.dl['phase'] = 'Verbindung unterbrochen – neuer Versuch %d von 6 …' % (attempt + 2)
+                        time.sleep(2 + attempt * 2)
+                if err is not None:
+                    raise err
                 os.replace(part, dest)
                 done += sizes.get(name, 1_000_000)
             self.dl = {'state': 'done', 'percent': 100, 'error': ''}
         except Exception as ex:  # noqa: BLE001
-            self.dl = {'state': 'error', 'percent': 0, 'error': 'Download fehlgeschlagen – bitte Internetverbindung prüfen (%s)' % ex}
+            self.dl = {'state': 'error', 'percent': 0, 'error': 'Download fehlgeschlagen – bitte Internetverbindung prüfen (%s). Beim nächsten Klick geht es dort weiter, wo es aufgehört hat.' % ex}
 
     def load(self):
         if self.model is None:

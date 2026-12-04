@@ -630,7 +630,7 @@ const P = k => (MK.target === 'viz' ? 'viz' : MK.target) + k;      // vizX / fxX
 const M = new Proxy({}, { get: (_, k) => S.settings[P(k)], set: (_, k, v) => { S.settings[P(k)] = v; return true } });
 function shp(t = MK.target) { const s = S.settings; if (t !== 'viz') return s[t + 'Area'] === 'full' ? 'box' : s[t + 'Area']; return s.vizShape }
 function setShp(v) { if (MK.target !== 'viz') S.settings[MK.target + 'Area'] = v === 'box' ? 'full' : v; else { S.settings.vizShape = v; if (v !== 'box') S.settings.vizDock = '' } }
-const fxOn = () => S.settings.fx && S.settings.fx !== 'none';
+const fxOn = () => (S.settings.fx && S.settings.fx !== 'none') || !!S.settings.camMarked;
 const aiOn = () => !!S.settings.ai;
 function markOn() { return MK.target === 'fx' ? fxOn() : MK.target === 'ai' ? aiOn() : S.settings.viz }
 function markTargets() { const s = S.settings; return ['viz', 'fx', 'ai'].filter(t => t === 'viz' ? s.viz : t === 'fx' ? fxOn() : aiOn()) }
@@ -1007,6 +1007,11 @@ const FX_ICON = {
   glitter: '<path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/>', bokeh: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="15" r="5"/><circle cx="17" cy="6" r="2"/>',
   dust: '<circle cx="6" cy="7" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="6" r="1"/><circle cx="9" cy="17" r="1"/><circle cx="18" cy="16" r="1"/>',
   snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>', rain: '<path d="M8 3l-2 6M14 5l-2 6M20 3l-2 6M10 13l-2 6M16 13l-2 6"/>',
+  embers: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 3-10 4 2 7 5 7 9 1-1 1-2 1-3 2 2 2 5 1 7-1 2-3 3-6 3z"/>', confetti: '<path d="M5 5l4 2-2 4zM15 4l4 3-4 2zM6 15l4-1 1 4zM15 14l4 1-2 4z"/>',
+  petals: '<path d="M12 3c4 3 5 8 0 12-5-4-4-9 0-12zM12 15c-3 2-6 2-8 0 2-3 5-4 8 0zM12 15c3 2 6 2 8 0-2-3-5-4-8 0z"/>', bubbles: '<circle cx="9" cy="14" r="6"/><circle cx="17" cy="6" r="3"/><path d="M6 12a3 3 0 0 1 2-2"/>',
+  stars: '<path d="M12 3l2.4 5 5.6.7-4.1 3.9 1 5.6-4.9-2.7-4.9 2.7 1-5.6L4 8.7 9.6 8z"/>', hearts: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
+  notes: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', heat: '<path d="M7 20c-2-3 2-5 0-8s2-5 0-8M13 20c-2-3 2-5 0-8s2-5 0-8M19 20c-2-3 2-5 0-8s2-5 0-8"/>',
+  waves: '<path d="M2 8c3-3 5 3 8 0s5 3 8 0M2 13c3-3 5 3 8 0s5 3 8 0M2 18c3-3 5 3 8 0s5 3 8 0"/>',
   fog: '<path d="M3 9h13a3 3 0 0 0 0-6M3 15h17a3 3 0 0 1 0 6M3 12h9"/>', flow: '<path d="M2 8c3-3 5 3 8 0s5 3 8 0 3-1 4-1M2 14c3-3 5 3 8 0s5 3 8 0 3-1 4-1"/>'
 };
 const FX_SLIDERS = [
@@ -1016,7 +1021,9 @@ const FX_SLIDERS = [
   ['fxAlpha', 'Deckkraft', 5, 100, 5, v => v + ' %', 'weniger = zarter'],
   ['fxAngle', 'Winkel', -75, 75, 5, v => v + '°', 'Richtung von Lichtlinien bzw. Regen']
 ];
+const LOOK_SLIDERS = [['lookAmount', 'Stärke', 1, 100, 1, v => v + ' %'], ['lookSpeed', 'Tempo', 1, 100, 1, v => v + ' %']];
 const CAM_SLIDERS = [['camAmount', 'Stärke', 1, 100, 1, v => v + ' %'], ['camSpeed', 'Tempo', 1, 100, 1, v => v + ' %']];
+const FLOW_FX = ['flow', 'heat', 'waves'], isFlow = (id) => FLOW_FX.includes(id);
 const FXM = [['auto', 'Farben aus dem Bild'], ['solid', 'Eigene Farbe'], ['rainbow', 'Regenbogen']];
 let IMGCOL = { key: '', cols: ['#f5b544', '#ff5fa2', '#7cc8ff'], avg: '#c8b8a0' };
 function imageColors() {
@@ -1055,30 +1062,38 @@ function renderFx() {
   const cur = info.effects.find(e => e.id === s.fx) || info.effects[0];
   $('#fxDesc').textContent = cur.desc;
   const camName = (info.cams.find(c => c.id === s.cam) || info.cams[0]).name;
-  $('#fxChip').textContent = on ? cur.name + (s.cam !== 'none' ? ' + ' + camName : '') : s.cam !== 'none' ? camName : 'Aus';
-  $('#fxChip').classList.toggle('acc', on || s.cam !== 'none');
+  const lookName = ((info.looks || []).find(l => l.id === s.look) || { name: '' }).name, lk = s.look !== 'none';
+  const chipParts = [on ? cur.name : '', s.cam !== 'none' ? camName : '', lk ? lookName : ''].filter(Boolean);
+  $('#fxChip').textContent = chipParts.length ? chipParts.join(' + ') : 'Aus';
+  $('#fxChip').classList.toggle('acc', !!chipParts.length);
   $('#fxBody').classList.toggle('off', !on);
   const where = shp('fx'), wm = where === 'path' ? (s.fxClosed ? 'ring' : 'line') : where;
   $$('#fxWhere button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === wm)));
-  $('#fxWhereHint').textContent = s.fx === 'flow' ? 'Tipp: Fließen wirkt am schönsten auf einer gemalten Fläche (Wasser, Himmel, Feuer).'
+  $('#fxWhereHint').textContent = isFlow(s.fx) ? 'Tipp: Dieser Effekt wirkt am schönsten auf einer gemalten Fläche (Wasser, Himmel, Feuer, Asphalt).'
     : s.fx === 'streaks' ? 'Mit Linie oder Ring laufen die Lichtlinien genau dort entlang.' : 'Markieren geht direkt im Vorschaubild oben.';
   const mb = $('#fxModes'); mb.textContent = '';
   const ic = imageColors(), sw = { auto: `linear-gradient(90deg,${ic.cols.join(',')})`, solid: s.fxColor, rainbow: `linear-gradient(90deg,${RAINBOW.join(',')})` };
   FXM.forEach(([id, n]) => mb.append(el('button', { type: 'button', class: 'mode', 'aria-pressed': String(s.fxColorMode === id), onclick: () => set('fxColorMode', id) }, el('i', { style: 'background:' + sw[id] }), n)));
   $('#fxColor').value = s.fxColor;
-  $('#fxColorWrap').hidden = s.fxColorMode !== 'solid' || s.fx === 'flow';
-  $('#fxModes').hidden = s.fx === 'flow';
+  $('#fxColorWrap').hidden = s.fxColorMode !== 'solid' || isFlow(s.fx);
+  $('#fxModes').hidden = isFlow(s.fx);
   $('#fxBeat').setAttribute('aria-checked', String(s.fxBeat)); $('#fxBeat .switch').setAttribute('aria-checked', String(s.fxBeat));
-  $('#fxBeat').hidden = s.fx === 'flow';
-  const list = FX_SLIDERS.filter(q => q[0] !== 'fxAngle' || ['streaks', 'rain'].includes(s.fx)).filter(q => s.fx !== 'flow' || ['fxAmount', 'fxSpeed', 'fxSize'].includes(q[0]));
+  $('#fxBeat').hidden = isFlow(s.fx);
+  const list = FX_SLIDERS.filter(q => q[0] !== 'fxAngle' || ['streaks', 'rain'].includes(s.fx)).filter(q => !isFlow(s.fx) || ['fxAmount', 'fxSpeed', 'fxSize'].includes(q[0]));
   fxSliders($('#fxSliders'), list);
   const cs = $('#camSeg'); if (!cs.childElementCount) info.cams.forEach(c => cs.append(el('button', { type: 'button', 'data-v': c.id, onclick: () => set('cam', c.id) }, c.name.replace(' (KI)', ''))));
   $$('#camSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.cam)));
   const cd = info.cams.find(c => c.id === s.cam) || info.cams[0];
   $('#camHint').textContent = cd.desc + (s.cam === 'depth' ? (info.depth ? ' Die Tiefe erkennt eine KI auf deinem PC.' : ' (KI-Modell fehlt – es wird eine einfache Tiefenschätzung benutzt.)') + ' Braucht beim Umwandeln deutlich mehr Zeit.' : '');
-  $('#camSliders').hidden = s.cam === 'none';
+  $('#camSliders').hidden = s.cam === 'none'; $('#camWhereBox').hidden = s.cam === 'none';
+  const cwm = !s.camMarked ? 'box' : wm !== 'box' ? wm : (window.CAMW || 'mask');
+  $$('#camWhere button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === cwm)));
   fxSliders($('#camSliders'), CAM_SLIDERS);
-  $('#fxPreviewBtn').disabled = !on && s.cam === 'none';
+  const ls = $('#lookSeg'); if (!ls.childElementCount) (info.looks || []).forEach(l => ls.append(el('button', { type: 'button', 'data-v': l.id, title: l.desc, onclick: () => set('look', l.id) }, l.short)));
+  $$('#lookSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.look)));
+  const ld = (info.looks || []).find(l => l.id === s.look); $('#lookHint').textContent = ld ? ld.desc + (['pulse', 'flash', 'glitch'].includes(s.look) ? ' Der Takt wird aus dem Song erkannt.' : '') : '';
+  $('#lookSliders').hidden = !lk; fxSliders($('#lookSliders'), LOOK_SLIDERS);
+  $('#fxPreviewBtn').disabled = !on && s.cam === 'none' && !lk;
 }
 function fxSliders(box, list) {
   const key = list.map(q => q[0]).join();
@@ -1103,6 +1118,11 @@ $$('#fxWhere button').forEach(b => b.onclick = () => {
   MK.target = 'fx'; pickMode(b.dataset.m);
   $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
+$$('#camWhere button').forEach(b => b.onclick = () => {
+  if (b.dataset.m === 'box') { set('camMarked', false); return }
+  window.CAMW = b.dataset.m; S.settings.camMarked = true; MK.target = 'fx'; pickMode(b.dataset.m); set('camMarked', true);
+  $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 $('#fxColor').oninput = e => { S.settings.fxColor = e.target.value; FXS.key = ''; saveSettings(); refreshCommand(); renderFx() };
 $('#fxBeat').onclick = () => set('fxBeat', !S.settings.fxBeat);
 $('#fxPreviewBtn').onclick = previewViz;
@@ -1113,7 +1133,9 @@ function fxParts(s, W, H) {
   const r = seeded(s.fxSeed + 7), u = H / 540, amt = s.fxAmount / 50, size = 0.4 + s.fxSize / 50 * 0.6, out = [];
   const lay = { sparks: [[40, 1.6, -88, 60], [20, 2.4, -85, 105], [8, 3.4, -82, 165]], snow: [[60, 1.2, 98, 22], [26, 2.2, 100, 42], [8, 3.6, 104, 75]],
     dust: [[60, .8, 20, 7], [30, 1.2, 12, 11], [10, 1.8, 30, 17]], bokeh: [[5, 13, -85, 5], [3, 22, -80, 8], [2, 34, -95, 12]],
-    rain: [[70, 17, 90, 450], [30, 30, 90, 700], [10, 55, 90, 1050]], glitter: [[40, 3, 0, 0]], streaks: [[10, 130, 0, 210], [5, 210, 0, 350]], fog: [[5, 160, 0, 9], [4, 220, 180, 15]] }[s.fx] || [];
+    rain: [[70, 17, 90, 450], [30, 30, 90, 700], [10, 55, 90, 1050]], glitter: [[40, 3, 0, 0]], streaks: [[10, 130, 0, 210], [5, 210, 0, 350]], fog: [[5, 160, 0, 9], [4, 220, 180, 15]],
+    embers: [[40, 1.8, -88, 60], [18, 3, -84, 110]], confetti: [[30, 3.2, 95, 120], [12, 5, 100, 200]], petals: [[20, 4, 70, 55], [8, 7, 75, 90]], bubbles: [[8, 8, -86, 35], [4, 14, -84, 55]],
+    stars: [[90, 1, 0, 2], [30, 2, 0, 4]], hearts: [[8, 6, -88, 50], [4, 10, -86, 80]], notes: [[8, 7, -88, 45], [4, 11, -86, 70]] }[s.fx] || [];
   for (const [n, rad, ang, v] of lay) for (let i = 0; i < Math.max(2, Math.round(n * amt * (W * H) / (960 * 540))); i++)
     out.push({ x: r() * W, y: r() * H, r: rad * u * size * (0.6 + r() * 0.8), ang, v: v * u, ph: r() * 6.28, b: 0.6 + r() * 0.4 });
   return out;
@@ -1127,15 +1149,22 @@ function fxFrame(ts) {
   // Kamera als Skizze: Bild bewegt sich per CSS
   if (s.cam !== 'none' && !img.hidden) {
     const P = 40 - s.camSpeed * 0.32, ph = performance.now() / 1000 / P * 2 * Math.PI, A = s.camAmount / 100;
+    const t = performance.now() / 1000, pz = 0.05 + A * 0.1, sh = 0.02 + A * 0.04;
     img.style.transform = s.cam === 'zoom' ? `scale(${1 + (0.02 + A * 0.14) * (1 - Math.cos(ph)) / 2})`
-      : s.cam === 'pan' ? `scale(${1 + 0.05 + A * 0.1}) translateX(${Math.sin(ph) * (0.05 + A * 0.1) / 2 * 100}%)`
+      : s.cam === 'zoomout' ? `scale(${1 + (0.02 + A * 0.14) * (1 + Math.cos(ph)) / 2})`
+      : s.cam === 'pan' ? `scale(${1 + pz}) translateX(${Math.sin(ph) * pz / 2 * 100}%)`
+      : s.cam === 'panv' ? `scale(${1 + pz}) translateY(${Math.sin(ph) * pz / 2 * 100}%)`
+      : s.cam === 'drift' ? `scale(${1 + pz}) translate(${Math.sin(ph) * pz / 2 * 100}%,${Math.cos(ph / 1.3) * pz / 2 * 100}%)`
+      : s.cam === 'shake' ? `scale(${1 + sh}) translate(${Math.sin(t * 15) * sh * 50}%,${Math.sin(t * 11 + 2) * sh * 50}%)`
+      : s.cam === 'beatzoom' ? `scale(${1 + (0.012 + A * 0.07) * Math.exp(-5 * ((t % 0.5) / 0.5))})`
+      : s.cam === 'mix' ? `scale(${1 + 0.04 + A * 0.08 + (0.03 + A * 0.06) * (1 - Math.cos(ph / 1.6)) / 2}) translate(${Math.sin(ph) * (0.04 + A * 0.08) / 2 * 100}%,${Math.cos(ph / 1.3) * (0.04 + A * 0.08) / 2 * 100}%)`
       : `scale(${1.035 + A * 0.02 * (1 - Math.cos(ph / 2)) / 2}) translateX(${Math.sin(ph) * A * 0.6}%)`;
   } else img.style.transform = '';
   const r = cv.getBoundingClientRect(), W = Math.round(r.width), H = Math.round(r.height);
   if (!W || !H) return;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; FXS.key = '' }
   const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
-  if (s.fx === 'none' || s.fx === 'flow' || img.hidden) { cv.style.filter = ''; return }
+  if (s.fx === 'none' || isFlow(s.fx) || img.hidden) { cv.style.filter = ''; return }
   const key = [s.fx, s.fxAmount, s.fxSize, s.fxSeed, W, H].join();
   if (key !== FXS.key) { FXS.key = key; FXS.parts = fxParts(s, W, H) }
   const cols = fxColors(), t = FXS.t, lv = s.fxBeat ? 0.5 + 0.5 * level(VT) : 1;
@@ -2140,7 +2169,7 @@ applyTheme(S.theme);
   try {
     const info = await api('/api/info'); S.info = info;
     if (info.intro === false) { clearTimeout(splashTimer); const sp = $('#splash'); if (sp) sp.remove() }
-    applyTheme(info.theme);
+    applyTheme(info.theme); document.body.classList.remove('theme-wait');
     fillTransitions(info.transitions || []);
     S.settings = info.settings; S.outdir = info.outdir; showDir();
     S.presets = info.presets || []; renderPresets();
@@ -2229,14 +2258,17 @@ async function resetLearn(part) {
 }
 $('#learnBtn').onclick = () => { $('#lnList').textContent = ''; $('#learnDlg').showModal(); drawLearn().catch(e => toast(e.message, true)) };
 $('#lnResetAll').onclick = () => resetLearn('');
-$('#updLater').onclick = () => { $('#updBar').hidden = true };
 $('#updGo').onclick = () => { $('#updBar').hidden = true; openSettings('upd', true) };
-setTimeout(async () => {
+let updSeen = '';
+async function updCheck() {
   const st = await api('/api/settings').catch(() => null);
   if (KIWIN || (st && st.upd_auto === false)) return;          // automatische Suche abgeschaltet
   const u = await api('/api/update').catch(() => null); LN.update = u;
-  if (u && u.newer) { $('#updText').textContent = `⬆️ Neue Version ${u.latest} ist verfügbar (mit verbesserter KI und Fehlerkorrekturen) – du hast ${u.current}.`; $('#updBar').hidden = false }
-}, 2500);
+  if (u && u.newer && u.latest !== updSeen) { $('#updText').textContent = `⬆️ Neue Version ${u.latest} ist verfügbar – du hast ${u.current}.`; $('#updBar').hidden = false }
+}
+$('#updLater').onclick = () => { updSeen = (LN.update && LN.update.latest) || ''; $('#updBar').hidden = true };
+setTimeout(updCheck, 2500);
+setInterval(updCheck, 15 * 60 * 1000);                          // danach alle 15 Minuten – sobald eins da ist, kommt die Meldung
 
 
 /* ---------- Einstellungen (1.9.0): Updates · KI-Hardware · Speicher ---------- */
@@ -2411,8 +2443,8 @@ async function sbStatus() {
   const t = s.turbo, d = t.download || {};
   if (t.ok) box.append(el('div', { class: 'sb-mrow' }, el('span', {}, '✓ Genaues Modell bereit (' + t.name + ')')));
   else if (d.state === 'running') {
-    box.append(el('div', { class: 'hl-bar' }, el('i', { style: `width:${d.percent}%` })), el('small', {}, `Genaues Modell wird geladen … ${d.percent} %`));
-    setTimeout(sbStatus, 1500);
+    box.append(el('div', { class: 'hl-bar' }, el('i', { style: `width:${d.percent}%` })), el('small', {}, d.phase || `Genaues Modell wird geladen … ${String(d.percent).replace('.', ',')} % · ${d.mb} von ${d.total_mb} MB` + (d.speed ? ` · ${String(d.speed).replace('.', ',')} MB/s` : '')));
+    setTimeout(sbStatus, 1000);
   } else box.append(el('div', { class: 'sb-mrow' }, el('span', {}, s.base ? 'Schnelles Modell aktiv (etwas ungenauer).' : 'Es ist noch kein Modell geladen.'),
     el('button', { type: 'button', class: 'btn small', onclick: sbDownload }, `⬇ Genaueres Modell laden (≈ ${(t.mb / 1000).toFixed(1).replace('.', ',')} GB, einmalig)`)));
   if (t.ok === false && d.error) box.append(el('small', { style: 'color:var(--bad)' }, d.error));

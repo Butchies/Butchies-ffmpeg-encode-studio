@@ -8,6 +8,17 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="gold" data-skin="lounge">
+<script>
+/* Design sofort setzen (vor dem ersten Bild), sonst blitzt die Start-Animation 1 s in Gold */
+(function () {
+  var SK = { neon: 'club', ocean: 'wellen', sunset: 'magazin', emerald: 'studio', gold: 'lounge', mono: 'index', light: 'tag', bluewhite: 'klar' };
+  try {
+    var t = localStorage.getItem('fes-theme');
+    if (t && SK[t]) { document.body.dataset.theme = t; document.body.dataset.skin = SK[t]; }
+    else { document.body.classList.add('theme-wait'); setTimeout(function () { document.body.classList.remove('theme-wait'); }, 1500); }
+  } catch (e) {}
+})();
+</script>
 
 <!-- Start-Animation (wie das Willkommen der Butchies-Webseite) -->
 <div class="splash" id="splash" aria-hidden="true">
@@ -210,10 +221,23 @@
    </div>
    <div class="cam-box">
     <div class="field"><span>Kamera-Bewegung <small>(ganzes Bild)</small></span>
-     <div class="seg" id="camSeg" role="group" aria-label="Kamera-Bewegung"></div>
+     <div class="seg wrap" id="camSeg" role="group" aria-label="Kamera-Bewegung"></div>
      <small class="mhint" id="camHint"></small>
     </div>
     <div class="sliders two" id="camSliders"></div>
+    <div class="field" id="camWhereBox"><span>Wo bewegt sich die Kamera?</span>
+     <div class="seg" id="camWhere" role="group" aria-label="Wo wirkt die Kamera-Bewegung?">
+      <button type="button" data-m="box">Ganzes Bild</button><button type="button" data-m="mask">Fläche</button><button type="button" data-m="line">Linie</button><button type="button" data-m="ring">Ring</button>
+     </div>
+     <small class="mhint" id="camWhereHint">Nur der markierte Bereich bewegt sich, der Rest bleibt ruhig. Markieren geht direkt im Vorschaubild oben (gleicher Bereich wie beim Effekt).</small>
+    </div>
+   </div>
+   <div class="cam-box">
+    <div class="field"><span>Look <small>(ganzes Bild)</small></span>
+     <div class="seg wrap" id="lookSeg" role="group" aria-label="Look"></div>
+     <small class="mhint" id="lookHint"></small>
+    </div>
+    <div class="sliders two" id="lookSliders"></div>
    </div>
    <div class="viz-foot">
     <button type="button" class="btn accent" id="fxPreviewBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Vorschau mit Ton (6 s)</button>
