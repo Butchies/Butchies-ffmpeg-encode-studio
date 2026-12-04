@@ -74,7 +74,7 @@ DEFAULTS = {
     'fx': 'none', 'fxColorMode': 'auto', 'fxColor': '#ffd27a', 'fxAmount': 50, 'fxSpeed': 50, 'fxSize': 50, 'fxAlpha': 85,
     'fxAngle': -20, 'fxBeat': True, 'fxSeed': 11,
     'cam': 'none', 'camAmount': 50, 'camSpeed': 40,
-    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camMarked': False,
+    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camMarked': False, 'camSmooth': False,
     # Wo der Effekt wirkt (gilt nur für dieses Video / Projekt, nicht für Vorlagen)
     'fxArea': 'full', 'fxMask': '', 'fxPath': [], 'fxClosed': False, 'fxThick': 8.0, 'fxFeather': 1.0,
     'fxX': 0.0, 'fxY': 0.0, 'fxW': 100.0, 'fxH': 100.0,
@@ -115,6 +115,7 @@ def clean(s, out):
         out['fx'] = 'none'
     if out['cam'] not in CAM_IDS:
         out['cam'] = 'none'
+    out['camSmooth'] = bool(out.get('camSmooth')) and out['cam'] == 'depth'
     out['camMarked'] = bool(out.get('camMarked')) and out['cam'] != 'none' and out['fxArea'] != 'full'
     if out['look'] not in LOOK_IDS:
         out['look'] = 'none'
@@ -816,8 +817,20 @@ def _graph_core(s, W, H, fps, dur, info, chain, cmdfile=None):
             keep, mv = lab('o'), lab('v')
             parts.append('%s,split=2%s%s' % (chain, keep, mv))
             chain = '%snull' % mv
-        if cam == 'depth' and 'depth' in inp:
-            # Tiefenebenen statt „displace“: displace verschiebt nur in ganzen Pixeln (ruckelt bei langsamer Fahrt),
+        if cam == 'depth' and 'depth' in inp and not s['camSmooth']:
+            A = (0.005 + s['camAmount'] / 100 * 0.022) * W          # größte Verschiebung (nah) in Pixeln
+            K = min(A, 120) / 127.0
+            ph = '2*PI*T/%.3f' % (P / fps)
+            a, b, mx, my, base, out = lab(), lab(), lab('m'), lab('m'), lab(), lab()
+            parts.append('%s,split=2%s%s' % (still(inp['depth'], 'gray'), a, b))
+            for src, dst, fn, k in ((a, mx, 'sin', K), (b, my, 'cos', K * 0.35)):
+                e = "128+(lum(X,Y)-128)*%.5f*%s(%s)" % (k, fn, ph)
+                parts.append("%sgeq=lum='%s',scale=%d:%d:flags=bicubic,format=gbrp%s" % (src, esc(e), W, H, dst))
+            parts.append('%s,format=gbrp%s' % (chain, base))
+            parts.append('%s%s%sdisplace=edge=smear,%s,format=yuv420p%s' % (base, mx, my, persp, out))
+            chain = '%snull' % out
+        elif cam == 'depth' and 'depth' in inp:
+            # Extra weich: Tiefenebenen statt „displace“: displace verschiebt nur in ganzen Pixeln (ruckelt bei langsamer Fahrt),
             # „perspective“ rechnet auf Teilpixel genau -> jede Ebene gleitet sanft, die Ebenen werden nach Tiefe gemischt.
             Amax = min((0.005 + s['camAmount'] / 100 * 0.022) * W, 120.0)      # größte Verschiebung (nah) in Pixeln
             NL = 5

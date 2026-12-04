@@ -1085,6 +1085,7 @@ function renderFx() {
   $$('#camSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.cam)));
   const cd = info.cams.find(c => c.id === s.cam) || info.cams[0];
   $('#camHint').textContent = cd.desc + (s.cam === 'depth' ? (info.depth ? ' Die Tiefe erkennt eine KI auf deinem PC.' : ' (KI-Modell fehlt – es wird eine einfache Tiefenschätzung benutzt.)') + ' Braucht beim Umwandeln deutlich mehr Zeit.' : '');
+  $('#camSmooth').hidden = s.cam !== 'depth'; $('#camSmooth').setAttribute('aria-checked', String(!!s.camSmooth)); $('#camSmooth .switch').setAttribute('aria-checked', String(!!s.camSmooth));
   $('#camSliders').hidden = s.cam === 'none'; $('#camWhereBox').hidden = s.cam === 'none';
   const cwm = !s.camMarked ? 'box' : wm !== 'box' ? wm : (window.CAMW || 'mask');
   $$('#camWhere button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === cwm)));
@@ -1124,6 +1125,7 @@ $$('#camWhere button').forEach(b => b.onclick = () => {
   $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $('#fxColor').oninput = e => { S.settings.fxColor = e.target.value; FXS.key = ''; saveSettings(); refreshCommand(); renderFx() };
+$('#camSmooth').onclick = () => set('camSmooth', !S.settings.camSmooth);
 $('#fxBeat').onclick = () => set('fxBeat', !S.settings.fxBeat);
 $('#fxPreviewBtn').onclick = previewViz;
 
