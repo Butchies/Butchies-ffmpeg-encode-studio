@@ -10,7 +10,8 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - Grafikkarte automatisch (NVIDIA NVENC, Intel Quick Sync, AMD AMF), sonst CPU – mit automatischem Rückfall
 - Fortschritt in Prozent, Warteschlange, 7 Designs und Start-/Abschieds-Animation der Butchies-Webseite
 
-**Neu in 1.13.1**
+**Neu in 1.14.0 – Leben im Bild**
+- **Leben im Bild:** Du setzt Kästen auf Stellen im Vorschaubild (Augen, Gesicht, Körper …). Jede Stelle bekommt ihre eigene ganz leichte Bewegung: Atmen, Blick wandert, Blinzeln, Kopf wiegen oder Schweben, mit eigener Stärke und eigenem Tempo. Bis zu 8 Stellen, die Bewegung wirkt zusammen mit jeder Kamerafahrt (auch der 3D-Fahrt). Am schönsten bei Gemälden und Illustrationen.
 - Die weiche 3D-Kamerafahrt ist jetzt ein Zusatzschalter „Extra weich“ (standardmäßig aus). Ohne Schalter läuft die bisherige 3D-Fahrt.
 
 **Neu in 1.13.0 – Mehr Effekte**

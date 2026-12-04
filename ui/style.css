@@ -860,3 +860,18 @@ body.kiwin .brand small{display:none}
 .cam-box .sliders.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
 .cam-box .seg.wrap button{flex:0 1 auto;min-width:96px}
 .theme-wait .splash{opacity:0}
+
+.lifelayer{position:absolute;inset:0;z-index:4;pointer-events:none}
+.lbox{position:absolute;pointer-events:auto;cursor:move;border:1.5px dashed color-mix(in srgb,var(--b) 90%,transparent);border-radius:50%;background:color-mix(in srgb,var(--a) 10%,transparent);touch-action:none}
+.lbox.sel{border-style:solid;box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 40%,transparent)}
+.lbox b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 12px/1 var(--mono,monospace);color:#fff;background:color-mix(in srgb,var(--a) 85%,#000);border-radius:999px;padding:3px 7px;pointer-events:none}
+.lbox i{position:absolute;right:-5px;bottom:-5px;width:12px;height:12px;border-radius:50%;background:var(--a);border:2px solid #fff;cursor:nwse-resize}
+.life-list{display:grid;gap:8px;margin:6px 0 10px}
+.life-row{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line,#ffffff22);border-radius:12px}
+.life-row.sel{border-color:var(--a)}
+.life-row .num{font-weight:700;min-width:22px;text-align:center;color:var(--a)}
+.life-row select{min-height:34px;border-radius:9px;background:var(--panel,transparent);color:inherit;border:1px solid var(--line,#ffffff33);padding:0 8px}
+.life-row .del{min-width:34px;min-height:34px}
+.life-row .lr-sl{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12px}
+.life-row .lr-sl label{display:grid;gap:2px}
+body.kiwin .lifelayer{display:none}

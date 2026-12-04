@@ -41,6 +41,15 @@ EFFECTS = [
     ('heat', 'Hitzeflimmern', 'Flimmern', 'Die Luft flirrt wie über heißem Asphalt – am besten auf einer markierten Fläche.'),
     ('waves', 'Wasserwellen', 'Wellen', 'Das Bild wellt sich wie auf einer Wasserfläche – am besten auf einer markierten Fläche.'),
 ]
+LIVE_KINDS = [
+    ('breathe', 'Atmen', 'Ganz leichtes Ein- und Ausatmen.'),
+    ('look', 'Blick wandert', 'Der Bereich wandert langsam hin und her – für Augen oder Blick.'),
+    ('blink', 'Blinzeln', 'Alle paar Sekunden ein kurzes Blinzeln.'),
+    ('sway', 'Kopf wiegen', 'Leichtes Kippen nach links und rechts.'),
+    ('float', 'Schweben', 'Sanft auf und ab.'),
+]
+LIVE_IDS = [k[0] for k in LIVE_KINDS]
+MAX_LIVES = 8
 FLOW_FX = ('flow', 'heat', 'waves')            # Verzerr-Effekte (displace) – keine Partikel
 LOOKS = [
     ('none', 'Kein Look', 'Aus', 'Das Bild bleibt, wie es ist.'),
@@ -74,12 +83,12 @@ DEFAULTS = {
     'fx': 'none', 'fxColorMode': 'auto', 'fxColor': '#ffd27a', 'fxAmount': 50, 'fxSpeed': 50, 'fxSize': 50, 'fxAlpha': 85,
     'fxAngle': -20, 'fxBeat': True, 'fxSeed': 11,
     'cam': 'none', 'camAmount': 50, 'camSpeed': 40,
-    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camMarked': False, 'camSmooth': False,
+    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camMarked': False, 'camSmooth': False, 'lives': [],
     # Wo der Effekt wirkt (gilt nur für dieses Video / Projekt, nicht für Vorlagen)
     'fxArea': 'full', 'fxMask': '', 'fxPath': [], 'fxClosed': False, 'fxThick': 8.0, 'fxFeather': 1.0,
     'fxX': 0.0, 'fxY': 0.0, 'fxW': 100.0, 'fxH': 100.0,
 }
-MARK_KEYS = ('fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH')
+MARK_KEYS = ('lives', 'fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH')
 LIMITS = {'fxAmount': (1, 100), 'fxSpeed': (1, 100), 'fxSize': (1, 100), 'fxAlpha': (5, 100), 'fxAngle': (-75, 75),
           'fxSeed': (0, 999999), 'camAmount': (1, 100), 'camSpeed': (1, 100), 'lookAmount': (1, 100), 'lookSpeed': (1, 100), 'fxThick': (2, 40), 'fxFeather': (0, 5),
           'fxX': (0, 98), 'fxY': (0, 98), 'fxW': (2, 100), 'fxH': (2, 100)}
@@ -89,6 +98,19 @@ HEX = re.compile(r'#[0-9a-fA-F]{6}')
 def clean(s, out):
     for k, v in DEFAULTS.items():
         val = (s or {}).get(k, v)
+        if k == 'lives':
+            items = []
+            for q in (val if isinstance(val, list) else [])[:MAX_LIVES]:
+                try:
+                    kind = q.get('kind') if q.get('kind') in LIVE_IDS else 'breathe'
+                    w = min(max(float(q.get('w', 20)), 2.0), 100.0)
+                    h = min(max(float(q.get('h', 15)), 2.0), 100.0)
+                    items.append({'kind': kind, 'x': min(max(float(q.get('x', 40)), 0.0), 100.0 - w), 'y': min(max(float(q.get('y', 40)), 0.0), 100.0 - h),
+                                  'w': w, 'h': h, 'amount': int(min(max(float(q.get('amount', 40)), 1), 100)), 'speed': int(min(max(float(q.get('speed', 40)), 1), 100))})
+                except (TypeError, ValueError, AttributeError):
+                    pass
+            out[k] = items
+            continue
         if k == 'fxPath':
             pts = []
             for q in (val if isinstance(val, list) else [])[:400]:
@@ -137,7 +159,7 @@ def clean(s, out):
 
 
 def active(s):
-    return s.get('fx', 'none') != 'none' or s.get('cam', 'none') != 'none' or s.get('look', 'none') != 'none'
+    return s.get('fx', 'none') != 'none' or s.get('cam', 'none') != 'none' or s.get('look', 'none') != 'none' or bool(s.get('lives'))
 
 
 def even(v):
@@ -205,6 +227,31 @@ def palette(s, img_colors):
         warm = sorted(cols, key=hue_dist)[0]
         return [hexc(mix(rgb(warm), [255, 150, 40], 0.55)), hexc(mix(rgb(warm), [255, 236, 170], 0.6))]
     return cols
+
+
+# ---------- Leben im Bild (mehrere Stellen) ----------
+def life_boxes(s, W, H):
+    """Je Stelle: Ausschnitt (mit Rand) in Pixeln + Art/Stärke/Tempo."""
+    out = []
+    for q in s.get('lives') or []:
+        rx, ry, rw, rh = q['x'] / 100 * W, q['y'] / 100 * H, q['w'] / 100 * W, q['h'] / 100 * H
+        mx, my = rw * 0.3, rh * 0.3
+        x0, y0 = max(0, int(rx - mx)), max(0, int(ry - my))
+        x1, y1 = min(W, int(rx + rw + mx)), min(H, int(ry + rh + my))
+        cw, ch = even(max(x1 - x0, 8)), even(max(y1 - y0, 8))
+        cw, ch = min(cw, W - W % 2), min(ch, H - H % 2)
+        x0, y0 = min(x0, W - cw), min(y0, H - ch)
+        out.append({'x': x0, 'y': y0, 'w': cw, 'h': ch, 'kind': q['kind'], 'amount': q['amount'], 'speed': q['speed'],
+                    'cx': (rx + rw / 2 - x0) / cw, 'cy': (ry + rh / 2 - y0) / ch, 'rx': rw / 2 / cw, 'ry': rh / 2 / ch})
+    return out
+
+
+def life_mask(b):
+    """Weich auslaufende Ellipse (Gestalt der markierten Stelle) in Größe des Ausschnitts."""
+    yy, xx = np.mgrid[0:b['h'], 0:b['w']].astype(np.float32)
+    d = np.sqrt(((xx / b['w'] - b['cx']) / max(b['rx'], 1e-3)) ** 2 + ((yy / b['h'] - b['cy']) / max(b['ry'], 1e-3)) ** 2)
+    m = np.clip((1.0 - d) / 0.45, 0, 1)
+    return (m * m * (3 - 2 * m) * 255).astype(np.uint8)
 
 
 # ---------- Bereich ----------
@@ -629,7 +676,11 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
         info['inputs'][kind] = '[%d:v]' % (first_index + len(files))
         files.append(name)
     cm = bool(s.get('camMarked')) and s['fxArea'] != 'full'
+    lbs = life_boxes(s, W, H)
+    info['lives'] = lbs
     if workdir is None or np is None:
+        for i in range(len(lbs)):
+            add('leben-%d.png' % i, 'life%d' % i)
         if cm:
             add('cam-maske.png', 'cammask')
         if s['cam'] == 'depth':
@@ -667,6 +718,10 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
         cv2.imencode('.png', to8(small))[1].tofile(str(p))
         add(str(p), 'depth')
         info['depth_size'] = (dw, dh)
+    for i, b in enumerate(lbs):
+        lp = wd / ('leben-%d-%s.png' % (i, tag))
+        cv2.imencode('.png', life_mask(b))[1].tofile(str(lp))
+        add(str(lp), 'life%d' % i)
     if cm:                                                   # Kamera nur im markierten Bereich: Maske in voller Bildgröße
         cx, cy, cw, ch = area(s, W, H)
         mp = wd / ('cam-maske-%s.png' % tag)
@@ -773,6 +828,43 @@ def _graph_core(s, W, H, fps, dur, info, chain, cmdfile=None):
     def still(src, fmt):
         return '%sformat=%s,loop=loop=-1:size=1,setpts=N/%d/TB,trim=duration=%.3f' % (src, fmt, fps, D)
     inp = info['inputs']
+    # ---- Leben im Bild: kleine, weiche Bewegungen auf markierten Stellen ----
+    for i, b in enumerate(info.get('lives') or []):
+        if 'life%d' % i not in inp:
+            continue
+        a = b['amount'] / 100.0
+        f = 0.12 + b['speed'] / 100.0 * 0.55                        # Hz
+        T = 'on/%d' % fps
+        k = b['kind']
+        x0, y0, x1, y1, x2, y2, x3, y3 = '0', '0', 'W', '0', '0', 'H', 'W', 'H'
+
+        def shift(dx='0', dy='0', z='0'):
+            return ('W*(%s)/2+(%s)' % (z, dx), 'H*(%s)/2+(%s)' % (z, dy), 'W-W*(%s)/2+(%s)' % (z, dx), 'H*(%s)/2+(%s)' % (z, dy),
+                    'W*(%s)/2+(%s)' % (z, dx), 'H-H*(%s)/2+(%s)' % (z, dy), 'W-W*(%s)/2+(%s)' % (z, dx), 'H-H*(%s)/2+(%s)' % (z, dy))
+        if k == 'breathe':
+            c = shift(z='%.5f*(1+sin(2*PI*%s*%.4f))' % (0.004 + 0.022 * a, T, f * 0.6))
+        elif k == 'look':
+            c = shift(dx='W*%.5f*sin(2*PI*%s*%.4f)' % (0.012 + 0.05 * a, T, f * 0.5), dy='H*%.5f*sin(2*PI*%s*%.4f+1.3)' % (0.006 + 0.025 * a, T, f * 0.37))
+        elif k == 'float':
+            c = shift(dy='H*%.5f*sin(2*PI*%s*%.4f)' % (0.012 + 0.05 * a, T, f * 0.5))
+        elif k == 'sway':
+            sh = 'W*%.5f*sin(2*PI*%s*%.4f)' % (0.01 + 0.04 * a, T, f * 0.45)
+            c = ('(%s)' % sh, '0', 'W+(%s)' % sh, '0', '-(%s)' % sh, 'H', 'W-(%s)' % sh, 'H')
+        else:                                                      # blink: kurzer Lidschlag alle paar Sekunden
+            per = max(2.2, 7.0 - b['speed'] / 100.0 * 4.0)
+            u = 'mod(%s\\,%.3f)' % (T, per)
+            q = '(%.3f*if(lt(%s\\,0.24)\\,pow(sin(PI*%s/0.24)\\,2)\\,0))' % (0.25 + 0.4 * a, u, u)
+            c = ('0', 'H*%s/2' % q, 'W', 'H*%s/2' % q, '0', 'H-H*%s/2' % q, 'W', 'H-H*%s/2' % q)
+        persp = 'perspective=x0=%s:y0=%s:x1=%s:y1=%s:x2=%s:y2=%s:x3=%s:y3=%s:interpolation=linear:eval=frame' % c
+        keep, cut, mk, wp, out = lab('o'), lab('c'), lab('m'), lab('w'), lab('l')
+        parts.append('%s,split=2%s%s' % (chain, keep, cut))
+        parts.append('%scrop=%d:%d:%d:%d,format=yuv420p,%s%s' % (cut, b['w'], b['h'], b['x'], b['y'], persp, wp))
+        parts.append('%s%s' % (still(inp['life%d' % i], 'gray'), mk))
+        al = lab('a')
+        parts.append('%s%salphamerge%s' % (wp, mk, al))
+        parts.append('%s%soverlay=%d:%d:shortest=1:format=auto,format=yuv420p%s' % (keep, al, b['x'], b['y'], out))
+        chain = '%snull' % out
+
     # ---- Kamera ----
     P = (40 - s['camSpeed'] * 0.32) * fps          # Dauer einer Bewegung in Videobildern (≈ 8–40 s)
     cam = s['cam']
