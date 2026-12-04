@@ -31,12 +31,41 @@ EFFECTS = [
     ('rain', 'Regen', 'Regen', 'Regenfäden fallen schräg durchs Bild.'),
     ('fog', 'Nebel', 'Nebel', 'Weicher Nebel zieht langsam vorbei.'),
     ('flow', 'Fließen', 'Fließen', 'Die markierte Stelle bewegt sich wie Wasser oder flirrende Luft.'),
+    ('embers', 'Glut & Asche', 'Glut', 'Orange Glut und Asche steigen langsam auf.'),
+    ('confetti', 'Konfetti', 'Konfetti', 'Buntes Konfetti rieselt durchs Bild – mit „Regenbogen“-Farben am schönsten.'),
+    ('petals', 'Blütenblätter', 'Blüten', 'Zarte Blütenblätter segeln schräg herab.'),
+    ('bubbles', 'Seifenblasen', 'Blasen', 'Schimmernde Seifenblasen steigen auf.'),
+    ('stars', 'Sternenhimmel', 'Sterne', 'Viele kleine Sterne funkeln im Hintergrund.'),
+    ('hearts', 'Herzen', 'Herzen', 'Kleine Herzen schweben nach oben.'),
+    ('notes', 'Musiknoten', 'Noten', 'Musiknoten schweben nach oben.'),
+    ('heat', 'Hitzeflimmern', 'Flimmern', 'Die Luft flirrt wie über heißem Asphalt – am besten auf einer markierten Fläche.'),
+    ('waves', 'Wasserwellen', 'Wellen', 'Das Bild wellt sich wie auf einer Wasserfläche – am besten auf einer markierten Fläche.'),
 ]
+FLOW_FX = ('flow', 'heat', 'waves')            # Verzerr-Effekte (displace) – keine Partikel
+LOOKS = [
+    ('none', 'Kein Look', 'Aus', 'Das Bild bleibt, wie es ist.'),
+    ('pulse', 'Takt-Puls', 'Puls', 'Das Bild leuchtet auf und wird bunter – genau auf jeden Schlag.'),
+    ('flash', 'Blitz im Takt', 'Blitz', 'Kurzes Aufhellen auf den Schlag – weich oder hart.'),
+    ('glitch', 'Glitch', 'Glitch', 'Die Farbkanäle verrutschen kurz auf den Schlag – gut für Drops.'),
+    ('leaks', 'Lichtlecks', 'Lichtlecks', 'Warme Lichtflecken wandern über das Bild, wie bei alten Filmkameras.'),
+    ('vignette', 'Vignette atmet', 'Vignette', 'Dunkle Bildränder pulsieren langsam.'),
+    ('grain', 'Film-Körnung', 'Körnung', 'Feine Filmkörnung mit leichtem Flimmern.'),
+    ('vhs', 'Retro-VHS', 'VHS', 'Rauschen, Farbsäume und kräftige Farben wie auf alten Videokassetten.'),
+    ('hue', 'Farbspiel', 'Farbspiel', 'Die Farben des Bildes wandern langsam durch den Farbkreis.'),
+]
+LOOK_IDS = [l[0] for l in LOOKS]
+BEAT_LOOKS = ('pulse', 'flash', 'glitch')
 EFFECT_IDS = [e[0] for e in EFFECTS]
 CAMS = [('none', 'Ruhig', 'Das Bild steht still.'),
         ('zoom', 'Sanfter Zoom', 'Langsames Heran- und Wegzoomen.'),
         ('pan', 'Langsamer Schwenk', 'Die Kamera gleitet sanft hin und her.'),
-        ('depth', '3D-Kamerafahrt (KI)', 'Die KI erkennt, was vorne und hinten ist – Vordergrund bewegt sich stärker als der Hintergrund.')]
+        ('depth', '3D-Kamerafahrt (KI)', 'Die KI erkennt, was vorne und hinten ist – Vordergrund bewegt sich stärker als der Hintergrund.'),
+        ('zoomout', 'Zoom heraus', 'Beginnt nah und zieht langsam heraus.'),
+        ('panv', 'Schwenk hoch/runter', 'Die Kamera gleitet sanft nach oben und unten.'),
+        ('drift', 'Sanftes Kreisen', 'Die Kamera driftet in einem weichen Kreis um die Mitte.'),
+        ('shake', 'Handkamera', 'Leichtes Wackeln wie aus der Hand gefilmt.'),
+        ('beatzoom', 'Takt-Zoom', 'Das Bild zoomt bei jedem Schlag kurz heran und federt zurück.'),
+        ('mix', 'Sanft gemischt', 'Zoom und Schwenk mischen sich langsam – wirkt immer lebendig.')]
 CAM_IDS = [c[0] for c in CAMS]
 COLOR_MODES = ('auto', 'solid', 'rainbow')
 RAINBOW = ['#ff3b3b', '#ff9f1c', '#ffe14d', '#3ddc84', '#2ec5ff', '#5b6cff', '#c04dff']
@@ -45,13 +74,14 @@ DEFAULTS = {
     'fx': 'none', 'fxColorMode': 'auto', 'fxColor': '#ffd27a', 'fxAmount': 50, 'fxSpeed': 50, 'fxSize': 50, 'fxAlpha': 85,
     'fxAngle': -20, 'fxBeat': True, 'fxSeed': 11,
     'cam': 'none', 'camAmount': 50, 'camSpeed': 40,
+    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50,
     # Wo der Effekt wirkt (gilt nur für dieses Video / Projekt, nicht für Vorlagen)
     'fxArea': 'full', 'fxMask': '', 'fxPath': [], 'fxClosed': False, 'fxThick': 8.0, 'fxFeather': 1.0,
     'fxX': 0.0, 'fxY': 0.0, 'fxW': 100.0, 'fxH': 100.0,
 }
 MARK_KEYS = ('fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH')
 LIMITS = {'fxAmount': (1, 100), 'fxSpeed': (1, 100), 'fxSize': (1, 100), 'fxAlpha': (5, 100), 'fxAngle': (-75, 75),
-          'fxSeed': (0, 999999), 'camAmount': (1, 100), 'camSpeed': (1, 100), 'fxThick': (2, 40), 'fxFeather': (0, 5),
+          'fxSeed': (0, 999999), 'camAmount': (1, 100), 'camSpeed': (1, 100), 'lookAmount': (1, 100), 'lookSpeed': (1, 100), 'fxThick': (2, 40), 'fxFeather': (0, 5),
           'fxX': (0, 98), 'fxY': (0, 98), 'fxW': (2, 100), 'fxH': (2, 100)}
 HEX = re.compile(r'#[0-9a-fA-F]{6}')
 
@@ -67,7 +97,7 @@ def clean(s, out):
                 except (TypeError, ValueError, IndexError):
                     pass
             val = pts
-        elif k in ('fx', 'fxColorMode', 'fxColor', 'cam', 'fxArea', 'fxMask'):
+        elif k in ('fx', 'fxColorMode', 'fxColor', 'cam', 'fxArea', 'fxMask', 'look'):
             val = str(val or '')
         elif isinstance(v, bool):
             val = bool(val)
@@ -85,6 +115,8 @@ def clean(s, out):
         out['fx'] = 'none'
     if out['cam'] not in CAM_IDS:
         out['cam'] = 'none'
+    if out['look'] not in LOOK_IDS:
+        out['look'] = 'none'
     if out['fxColorMode'] not in COLOR_MODES:
         out['fxColorMode'] = 'auto'
     if not HEX.fullmatch(out['fxColor']):
@@ -103,7 +135,7 @@ def clean(s, out):
 
 
 def active(s):
-    return s.get('fx', 'none') != 'none' or s.get('cam', 'none') != 'none'
+    return s.get('fx', 'none') != 'none' or s.get('cam', 'none') != 'none' or s.get('look', 'none') != 'none'
 
 
 def even(v):
@@ -269,6 +301,60 @@ def segment(length, width, angle, tail=1.6, both=False):
     return np.where(inside, prof * along, 0).astype(np.float32)
 
 
+def _blur(a, sig):
+    return cv2.GaussianBlur(a, (0, 0), sig) if sig > 0 else a
+
+
+def heart(r):
+    R = int(r * 1.7) + 3
+    y, x = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32)
+    x = x / (r * 1.25)
+    y = -(y - r * 0.12) / (r * 1.25)
+    f = (x * x + y * y - 1) ** 3 - x * x * y ** 3
+    body = np.clip(-f * 6, 0, 1)
+    return np.clip(np.maximum(body * 0.85, _blur(body, max(0.8, r * 0.25)) * 1.1), 0, 1)
+
+
+def note(r):
+    S = int(r * 4) | 1
+    c = np.zeros((S, S), np.uint8)
+    hx, hy = int(S * 0.38), int(S * 0.76)
+    cv2.ellipse(c, (hx, hy), (max(2, int(r * 0.75)), max(2, int(r * 0.55))), -20, 0, 360, 255, -1, cv2.LINE_AA)
+    sx = hx + max(2, int(r * 0.68))
+    cv2.line(c, (sx, hy), (sx, int(S * 0.14)), 255, max(1, int(r * 0.2)), cv2.LINE_AA)
+    pts = np.array([[sx, int(S * 0.14)], [sx + int(r * 1.0), int(S * 0.3)], [sx + int(r * 0.9), int(S * 0.5)], [sx + int(r * 0.35), int(S * 0.34)]], np.int32)
+    cv2.fillConvexPoly(c, pts, 255, cv2.LINE_AA)
+    a = c.astype(np.float32) / 255
+    return np.clip(np.maximum(a * 0.9, _blur(a, max(0.8, r * 0.22)) * 1.2), 0, 1)
+
+
+def petal(r, angle):
+    S = int(r * 3) | 1
+    c = np.zeros((S, S), np.uint8)
+    cv2.ellipse(c, (S // 2, S // 2), (max(2, int(r * 1.0)), max(1, int(r * 0.5))), angle, 0, 360, 255, -1, cv2.LINE_AA)
+    a = c.astype(np.float32) / 255
+    return np.clip(np.maximum(a * 0.9, _blur(a, max(0.7, r * 0.2)) * 1.1), 0, 1)
+
+
+def paper(r, angle, ratio=0.45):
+    S = int(r * 3) | 1
+    c = np.zeros((S, S), np.uint8)
+    box = cv2.boxPoints(((S / 2, S / 2), (max(2.0, r * 1.5), max(1.5, r * 1.5 * ratio)), angle)).astype(np.int32)
+    cv2.fillConvexPoly(c, box, 255, cv2.LINE_AA)
+    a = c.astype(np.float32) / 255
+    return np.clip(np.maximum(a * 0.92, _blur(a, max(0.6, r * 0.12)) * 1.1), 0, 1)
+
+
+def bubble(r):
+    R = int(r * 1.12) + 3
+    y, x = np.mgrid[-R:R + 1, -R:R + 1].astype(np.float32)
+    d = np.sqrt(x * x + y * y) / r
+    rim = np.exp(-((d - 0.94) ** 2) / 0.006)
+    body = np.clip((1 - d) / 0.1, 0, 1) * 0.1
+    sh = np.exp(-(((x + r * 0.38) ** 2 + (y + r * 0.42) ** 2) / (2 * (r * 0.16) ** 2))) * 0.95
+    return np.clip(rim * 0.8 + body + sh, 0, 1)
+
+
 def noise(h, w, cells, rng, contrast=1.0):
     """Weiches, nahtlos kachelbares Rauschen 0..1 (cells = Anzahl Wolken quer)."""
     gw = max(2, int(cells))
@@ -347,6 +433,53 @@ def build_layers(s, bw, bh, H, fps, rng):
         if fx == 'dust':                           # Schimmern wie Staub im Lichtstrahl
             layers.append(np.clip(0.3 + noise(bh, bw, 5, rng, 1.6), 0, 1))
             ops.append(('multiply', 18 * u * spd / fps / bw, 0.0))
+    elif fx in ('embers', 'confetti', 'petals', 'bubbles', 'stars', 'hearts', 'notes'):
+        cfg = {
+            'embers': [(60, 2.2, .85, 70, -88), (28, 3.4, .95, 120, -84), (9, 5.0, 1.0, 190, -80)],
+            'confetti': [(40, 5.0, .8, 140, 95), (18, 8.0, .9, 230, 100), (7, 12.0, 1.0, 330, 92)],
+            'petals': [(30, 7.0, .8, 60, 70), (14, 11.0, .9, 95, 75), (5, 17.0, 1.0, 140, 72)],
+            'bubbles': [(14, 12.0, .55, 38, -86), (6, 22.0, .7, 60, -84), (2, 38.0, .85, 85, -88)],
+            'stars': [(120, 1.1, .7, 3, 0), (50, 1.9, .85, 5, 0), (14, 3.0, 1.0, 8, 0)],
+            'hearts': [(14, 9.0, .7, 55, -88), (7, 15.0, .85, 85, -86), (3, 24.0, 1.0, 120, -84)],
+            'notes': [(14, 11.0, .7, 50, -88), (7, 17.0, .85, 80, -86), (3, 27.0, 1.0, 115, -84)],
+        }[fx]
+        for n, r, br, v, ang in cfg:
+            f = field()
+            count = max(3, int(n * mp * amt))
+            rr = r * u * size
+            for _ in range(count):
+                rad = rr * (0.7 + rng.random() * 0.6)
+                if fx == 'embers':
+                    p = dot(rad, 1.6)
+                elif fx == 'confetti':
+                    p = paper(rad, rng.random() * 180)
+                elif fx == 'petals':
+                    p = petal(rad, ang + (rng.random() - .5) * 90)
+                elif fx == 'bubbles':
+                    p = bubble(rad)
+                elif fx == 'stars':
+                    p = star(rad * 1.5) if r > 2.5 else dot(rad)
+                elif fx == 'hearts':
+                    p = heart(rad)
+                else:
+                    p = note(rad)
+                stamp(f, rng.random() * bw, rng.random() * bh, p * (br * (0.7 + rng.random() * 0.3)))
+            if fx == 'embers':
+                f = np.maximum(f, cv2.GaussianBlur(f, (0, 0), 3.5 * u * size) * 1.5)
+            layers.append(f)
+            ops.append(('lighten',) + vel(v * u * spd, ang))
+        ops[0] = ('base',) + ops[0][1:]
+        if fx == 'embers':                          # Glühen flackert, nach oben ausblenden
+            layers.append(0.4 + 0.6 * noise(bh, bw, max(4, bw / (80 * u)), rng, 1.8))
+            ops.append(('multiply', 0.0, 220 * u * spd / fps / bh))
+            g = np.linspace(0.1, 1.0, bh, dtype=np.float32)[:, None] ** 0.8 * np.ones((1, bw), np.float32)
+            layers.append(g)
+            ops.append(('multiply', 0.0, 0.0))
+        elif fx == 'stars':                         # Funkeln
+            layers.append(np.clip(0.15 + noise(bh, bw, max(8, bw / (70 * u)), rng, 2.2), 0, 1))
+            ops.append(('multiply', 30 * u * spd / fps / bw, 18 * u * spd / fps / bh))
+        elif fx == 'bubbles':                       # sanft hin und her
+            pass
     elif fx == 'glitter':
         f = field()
         for _ in range(max(6, int(70 * mp * amt))):
@@ -496,8 +629,9 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
     if workdir is None or np is None:
         if s['cam'] == 'depth':
             add('tiefe.png', 'depth')
-        if fx == 'flow':
+        if fx in FLOW_FX:
             add('fliessen.png', 'flow')
+            info['flow'] = (0.0005, 0.0005)
         elif fx == 'streaks' and s['fxArea'] == 'path':
             add('linien.png', 'strip')
             add('karte-x.pgm', 'xm')
@@ -532,12 +666,29 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
         return files, info
     ox, oy, bw, bh = area(s, W, H)
     info['area'] = (ox, oy, bw, bh)
-    if fx == 'flow':
+    if fx in FLOW_FX:
         u = unit(H)
-        cells = max(3, bw / ((40 + s['fxSize'] * 2.4) * u))
-        amp = (1.5 + s['fxAmount'] / 100 * 9) * u
-        nx = noise(bh, bw, cells, rng)
-        ny = noise(bh, bw, cells, rng)
+        spd = 0.15 + s['fxSpeed'] / 50.0
+        if fx == 'flow':
+            cells = max(3, bw / ((40 + s['fxSize'] * 2.4) * u))
+            amp = (1.5 + s['fxAmount'] / 100 * 9) * u
+            nx = noise(bh, bw, cells, rng)
+            ny = noise(bh, bw, cells, rng)
+            info['flow'] = (34 * u * spd / fps / bw, 26 * u * spd / fps / bh)
+        elif fx == 'heat':                                   # feines, schnelles Flirren nach oben
+            cells = max(8, bw / ((10 + s['fxSize'] * 0.35) * u))
+            amp = (0.8 + s['fxAmount'] / 100 * 4.5) * u
+            nx = noise(bh, bw, cells, rng)
+            ny = noise(bh, bw, cells * 0.7, rng)
+            info['flow'] = (6 * u * spd / fps / bw, 150 * u * spd / fps / bh)
+        else:                                                # Wellen: Sinus-Karten, ganzzahlige Wellenzahl (nahtlos)
+            yy, xx = np.mgrid[0:bh, 0:bw].astype(np.float32)
+            ky = max(2, int(round(bh / ((55 + s['fxSize'] * 1.3) * u))))
+            kx = max(1, int(round(bw / (420 * u))))
+            nx = 0.5 + 0.5 * np.sin(2 * math.pi * ky * yy / bh)
+            ny = 0.5 + 0.5 * np.sin(2 * math.pi * kx * xx / bw)
+            amp = (3 + s['fxAmount'] / 100 * 15) * u
+            info['flow'] = (28 * u * spd / fps / bw, 60 * u * spd / fps / bh)
         k = min(120, amp) / 0.5
         # beide Karten untereinander in eine Datei (3 gleiche Kanäle)
         both = np.vstack([128 + (nx - 0.5) * k, 128 + (ny - 0.5) * k])
@@ -545,8 +696,6 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
         p = wd / ('fliessen-%s.png' % tag)
         cv2.imencode('.png', g)[1].tofile(str(p))
         add(str(p), 'flow')
-        spd = 0.15 + s['fxSpeed'] / 50.0
-        info['flow'] = (34 * u * spd / fps / bw, 26 * u * spd / fps / bh)
     elif fx == 'streaks' and s['fxArea'] == 'path':
         T = thick_px(s, H)
         xp, yp = wd / ('fx-xmap-%s.pgm' % tag), wd / ('fx-ymap-%s.pgm' % tag)
@@ -586,8 +735,8 @@ def esc(e):
     return e.replace(',', '\\,')
 
 
-def graph(s, W, H, fps, dur, info, chain, cmdfile=None):
-    """Hängt Kamera + Effekt an die Bild-Kette an. Rückgabe (Teile, neue Kette)."""
+def _graph_core(s, W, H, fps, dur, info, chain, cmdfile=None):
+    """Kamera + Partikel/Verzerrung (ohne Looks)."""
     parts = []
     if not active(s):
         return parts, chain
@@ -603,20 +752,44 @@ def graph(s, W, H, fps, dur, info, chain, cmdfile=None):
     inp = info['inputs']
     # ---- Kamera ----
     P = (40 - s['camSpeed'] * 0.32) * fps          # Dauer einer Bewegung in Videobildern (≈ 8–40 s)
-    if s['cam'] in ('zoom', 'pan', 'depth'):
-        if s['cam'] == 'zoom':
-            A = 0.02 + s['camAmount'] / 100 * 0.14
-            z = '(%.5f*(1-cos(2*PI*on/%.2f))/2)' % (A, P)
-            dx = '0'
-        elif s['cam'] == 'pan':
-            z = '%.5f' % (0.05 + s['camAmount'] / 100 * 0.1)
+    cam = s['cam']
+    grid = s.get('_grid') or (0.5, 0.0)
+    if cam != 'none':
+        A = s['camAmount'] / 100
+        pan0 = 0.05 + A * 0.1                       # feste Randreserve für Schwenks (Bild bleibt gefüllt)
+        dx = dy = '0'
+        if cam == 'zoom':
+            z = '(%.5f*(1-cos(2*PI*on/%.2f))/2)' % (0.02 + A * 0.14, P)
+        elif cam == 'zoomout':
+            z = '(%.5f*(1+cos(2*PI*on/%.2f))/2)' % (0.02 + A * 0.14, P)
+        elif cam == 'pan':
+            z = '%.5f' % pan0
             dx = '(W*%s/2*sin(2*PI*on/%.2f))' % (z, P)
-        else:
-            z = '(0.035+%.5f*(1-cos(2*PI*on/%.2f))/2)' % (0.04 * s['camAmount'] / 100, P * 2)
-            dx = '0'
-        persp = ('perspective=x0=W*{z}/2+{dx}:y0=H*{z}/2:x1=W-W*{z}/2+{dx}:y1=H*{z}/2:x2=W*{z}/2+{dx}:y2=H-H*{z}/2:'
-                 'x3=W-W*{z}/2+{dx}:y3=H-H*{z}/2:interpolation=linear:eval=frame').format(z=z, dx=dx)
-        if s['cam'] == 'depth' and 'depth' in inp:
+        elif cam == 'panv':
+            z = '%.5f' % pan0
+            dy = '(H*%s/2*sin(2*PI*on/%.2f))' % (z, P)
+        elif cam == 'drift':
+            z = '%.5f' % pan0
+            dx = '(W*%s/2*sin(2*PI*on/%.2f))' % (z, P)
+            dy = '(H*%s/2*cos(2*PI*on/%.2f))' % (z, P * 1.3)
+        elif cam == 'shake':
+            z = '%.5f' % (0.02 + A * 0.04)
+            f = 2.4 + s['camSpeed'] / 100 * 3.5          # Wackel-Frequenz in Hz
+            dx = '(W*%s/2*(0.6*sin(2*PI*on/%d*%.2f)+0.4*sin(2*PI*on/%d*%.2f+1.3)))' % (z, fps, f, fps, f * 2.17)
+            dy = '(H*%s/2*(0.6*sin(2*PI*on/%d*%.2f+2.1)+0.4*sin(2*PI*on/%d*%.2f+0.4)))' % (z, fps, f * 0.83, fps, f * 1.91)
+        elif cam == 'beatzoom':
+            per, t0 = grid
+            z = '(%.5f*exp(-5*mod(on/%d-%.4f+%.1f\\,%.4f)/%.4f))' % (0.012 + A * 0.07, fps, t0, per * 60, per, per)
+        elif cam == 'mix':
+            zc = 0.04 + A * 0.08
+            z = '(%.5f+%.5f*(1-cos(2*PI*on/%.2f))/2)' % (zc, 0.03 + A * 0.06, P * 1.6)
+            dx = '(W*%.5f/2*sin(2*PI*on/%.2f))' % (zc, P)
+            dy = '(H*%.5f/2*cos(2*PI*on/%.2f))' % (zc, P * 1.3)
+        else:                                       # depth
+            z = '(0.035+%.5f*(1-cos(2*PI*on/%.2f))/2)' % (0.04 * A, P * 2)
+        persp = ('perspective=x0=W*{z}/2+{dx}:y0=H*{z}/2+{dy}:x1=W-W*{z}/2+{dx}:y1=H*{z}/2+{dy}:x2=W*{z}/2+{dx}:y2=H-H*{z}/2+{dy}:'
+                 'x3=W-W*{z}/2+{dx}:y3=H-H*{z}/2+{dy}:interpolation=linear:eval=frame').format(z=z, dx=dx, dy=dy)
+        if cam == 'depth' and 'depth' in inp:
             A = (0.005 + s['camAmount'] / 100 * 0.022) * W          # größte Verschiebung (nah) in Pixeln
             K = min(A, 120) / 127.0
             ph = '2*PI*T/%.3f' % (P / fps)
@@ -637,8 +810,8 @@ def graph(s, W, H, fps, dur, info, chain, cmdfile=None):
         return parts, chain
     ox, oy, bw, bh = info['area']
     full = (ox, oy, bw, bh) == (0, 0, W, H)
-    # ---- Fließen ----
-    if fx == 'flow':
+    # ---- Fließen / Hitzeflimmern / Wellen ----
+    if fx in FLOW_FX:
         hs, vs = info['flow']
         f, fa, fb, mx, my = lab(), lab(), lab(), lab('m'), lab('m')
         parts.append('%s,split=2%s%s' % (still(inp['flow'], 'gray'), fa, fb))
@@ -712,6 +885,61 @@ def graph(s, W, H, fps, dur, info, chain, cmdfile=None):
     parts.append('%s%s' % (chain, base))
     parts.append('%s%soverlay=%d:%d:shortest=0:eof_action=pass,format=yuv420p%s' % (base, lay, ox, oy, out))
     return parts, '%snull' % out
+
+
+def glitch_commands(grid, dur, W, strength):
+    """sendcmd-Datei für den Glitch: Farbkanäle verrutschen kurz auf jeden Schlag."""
+    per, t0 = grid
+    k = max(2, int(W / 1920 * (4 + strength * 0.2)))
+    out, t = [], t0 % per
+    rng = random.Random(7)
+    while t < dur:
+        d = rng.choice((-1, 1)) * k
+        out.append('%.3f rgbashift@gl rh %d, rgbashift@gl bh %d, rgbashift@gl gv %d;\n' % (t, d, -d, rng.choice((-1, 1)) * k // 2))
+        out.append('%.3f rgbashift@gl rh %d, rgbashift@gl bh 0, rgbashift@gl gv 0;\n' % (t + min(0.12, per * 0.3), 0))
+        t += per
+    return ''.join(out)
+
+
+def graph(s, W, H, fps, dur, info, chain, cmdfile=None):
+    """Hängt Kamera + Effekt + Look an die Bild-Kette an. Rückgabe (Teile, neue Kette)."""
+    parts, chain = _graph_core(s, W, H, fps, dur, info, chain, cmdfile)
+    look = s.get('look', 'none')
+    if look == 'none':
+        return parts, chain
+    A = s['lookAmount'] / 100.0
+    T = 14 - s['lookSpeed'] * 0.12                      # Sekunden für einen langsamen Durchlauf
+    per, t0 = s.get('_grid') or (0.5, 0.0)
+    ph = 'mod(t-%.4f+%.1f,%.4f)/%.4f' % (t0, per * 60, per, per)
+    if look == 'pulse':
+        f = "eq=brightness='%.3f*exp(-6*%s)':saturation='1+%.3f*exp(-6*%s)':eval=frame" % (0.02 + A * 0.12, ph, 0.1 + A * 0.7, ph)
+    elif look == 'flash':
+        f = "eq=brightness='%.3f*exp(-10*%s)':contrast='1+%.3f*exp(-10*%s)':eval=frame" % (0.06 + A * 0.3, ph, A * 0.3, ph)
+    elif look == 'glitch':
+        gf = s.get('_glfile')
+        if not gf:
+            return parts, chain
+        f = "rgbashift@gl=rh=0:bh=0:gv=0,sendcmd=f=%s,rgbashift@gl=rh=0:bh=0:gv=0" % gf
+        f = "sendcmd=f=%s,rgbashift@gl=rh=0:bh=0:gv=0" % gf
+    elif look == 'vignette':
+        f = "vignette=angle='PI/%.2f+%.3f*sin(2*PI*t/%.2f)':eval=frame" % (7 - A * 3, 0.15 + A * 0.25, T / 3)
+    elif look == 'grain':
+        f = 'noise=alls=%d:allf=t+u' % int(6 + A * 34)
+    elif look == 'vhs':
+        k = max(2, int(W / 1920 * (2 + A * 5)))
+        f = 'rgbashift=rh=%d:bh=%d,noise=alls=%d:allf=t,eq=saturation=%.2f:contrast=1.08' % (-k, k, int(8 + A * 22), 1.15 + A * 0.4)
+    elif look == 'hue':
+        f = "hue=h='%.1f*sin(2*PI*t/%.2f)':s=1.1" % (30 + A * 150, T)
+    elif look == 'leaks':
+        base, g, out = '[xlb]', '[xlg]', '[xlo]'
+        parts.append('%s,format=yuv420p%s' % (chain, base))
+        parts.append('gradients=s=160x90:c0=0xff7a2e:c1=0x000000:c2=0xff2e88:c3=0x000000:nb_colors=4:type=radial:r=25:d=%.3f:speed=%.3f,'
+                     'scale=%d:%d:flags=bilinear,format=yuv420p%s' % (dur + 1, 0.03 + s['lookSpeed'] / 100 * 0.1, W, H, g))
+        parts.append('%s%sblend=all_mode=screen:all_opacity=%.2f%s' % (base, g, 0.2 + A * 0.5, out))
+        return parts, '%snull' % out
+    else:
+        return parts, chain
+    return parts, '%s,%s' % (chain, f)
 
 
 def beat_commands(levels, step=0.1):

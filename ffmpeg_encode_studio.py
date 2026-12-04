@@ -25,7 +25,7 @@ except Exception:  # noqa: BLE001
 
 APP_NAME = 'ffmpeg_encode Studio'
 APP_DIRNAME = 'ffmpeg_encode Studio'      # Ordnername für Einstellungen/Videos bleibt (deine Daten bleiben erhalten)
-VERSION = '1.12.0'
+VERSION = '1.13.0'
 WEBSITE = 'https://butchies-groove.duckdns.org'
 FROZEN = getattr(sys, 'frozen', False)
 BASE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
@@ -705,7 +705,25 @@ def job_view(j):
 
 
 def needs_sound(s):
-    return (s['viz'] and s['vizMode'] == 'sound') or (s['fx'] not in ('none', 'flow') and s['fxBeat'])
+    return ((s['viz'] and s['vizMode'] == 'sound') or (s['fx'] not in ('none',) + fx.FLOW_FX and s['fxBeat'])
+            or s['look'] in fx.BEAT_LOOKS or s['cam'] == 'beatzoom')
+
+
+def beat_grid(audio_path, start, audio_dur):
+    """Takt-Raster (Periode, Versatz) relativ zum Videostart – aus der Schlag-Analyse, sonst 120 BPM."""
+    try:
+        st = Path(audio_path).stat()
+        key = ('a', str(audio_path), st.st_mtime)
+        if key not in HL_CACHE:
+            HL_CACHE[key] = highlight.analyse(FFMPEG, audio_path, run, audio_dur)
+        A = HL_CACHE[key]
+        per = 60.0 / max(60.0, min(200.0, float(A['bpm'])))
+        res = sorted(((b - start) % per) for b in A['beats'])
+        if res:
+            return per, float(res[len(res) // 2])
+    except Exception:
+        pass
+    return 0.5, 0.0
 
 
 def make_sound_cmds(audio_path, s, audio_dur, name):
@@ -717,8 +735,15 @@ def make_sound_cmds(audio_path, s, audio_dur, name):
     text = ''
     if s['viz'] and s['vizMode'] == 'sound':
         text += viz.sound_commands(FFMPEG, audio_path, start, dur, run)
-    if s['fx'] not in ('none', 'flow') and s['fxBeat']:
+    if s['fx'] not in ('none',) + fx.FLOW_FX and s['fxBeat']:
         text += fx.beat_commands(viz.loudness(FFMPEG, audio_path, start, dur, run))
+    if s['look'] in fx.BEAT_LOOKS or s['cam'] == 'beatzoom':
+        s['_grid'] = beat_grid(audio_path, start, audio_dur)
+    if s['look'] == 'glitch':                      # eigene Befehlsdatei (anderes Ziel als die Takt-Effekte)
+        gname = 'gl-' + name
+        _, _, w, h = (0, 0) + tuple(FORMATS[s['fmt']][1:3])
+        (STAGE / gname).write_text(fx.glitch_commands(s['_grid'], dur + 1, w, s['lookAmount']), encoding='ascii')
+        s['_glfile'] = gname
     if not text:
         return None
     (STAGE / name).write_text(text, encoding='ascii')
@@ -801,6 +826,8 @@ def run_job(j):
                     s['fxAmount'], s['fxSpeed'], s['fxSize'], s['fxAlpha'], ' · im Takt' if s['fxBeat'] else ''))
             if s['cam'] != 'none':
                 j['log'].append('  Kamera: Stärke %d %% · Tempo %d %%' % (s['camAmount'], s['camSpeed']))
+            if s['look'] != 'none':
+                j['log'].append('  Look: %s · Stärke %d %% · Tempo %d %%' % (dict((l[0], l[1]) for l in fx.LOOKS)[s['look']], s['lookAmount'], s['lookSpeed']))
         cmd = make_sound_cmds(j['audio']['path'], s, j['audio']['info'].get('duration'), 'snd-%s.txt' % j['id'])
         ok, tail = encode_pass(j, still, part, s, cmd)
         if not ok and not j['cancel'] and s['enc'] in GPU_ORDER:
@@ -1246,7 +1273,7 @@ def hw_bench_watch(jid):
         hw_analyze(True)
 
 
-STYLE_NAMES = {'fx': {e[0]: e[1] for e in fx.EFFECTS}, 'cam': {c[0]: c[1] for c in fx.CAMS},
+STYLE_NAMES = {'fx': {e[0]: e[1] for e in fx.EFFECTS}, 'cam': {c[0]: c[1] for c in fx.CAMS}, 'look': {l[0]: l[1] for l in fx.LOOKS},
                'vizStyle': {v[0]: v[1] for v in viz.STYLES}}
 
 
@@ -1567,6 +1594,7 @@ class Handler(BaseHTTPRequestHandler):
                 'ai_waves': [{'id': i, 'name': n} for i, n in viz.AI_WAVES],
                 'fx': {'effects': [{'id': i, 'name': n, 'short': k, 'desc': d} for i, n, k, d in fx.EFFECTS],
                        'cams': [{'id': i, 'name': n, 'desc': d} for i, n, d in fx.CAMS],
+                       'looks': [{'id': i, 'name': n, 'short': sh, 'desc': d} for i, n, sh, d in fx.LOOKS],
                        'tools': fx.cv2 is not None, 'depth': bool(DEPTH and DEPTH.available())},
                 'formats': {k: {'name': v[0], 'w': v[1], 'h': v[2], 'vertical': v[3]} for k, v in FORMATS.items()},
                 'outdir': conf.get('outdir') or default_outdir(), 'theme': conf.get('theme') or 'gold',
