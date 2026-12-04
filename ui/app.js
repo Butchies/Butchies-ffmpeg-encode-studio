@@ -559,7 +559,8 @@ function renderPresets() {
 }
 function applyPreset(p) {
   const keep = {}; ['vizShape', 'vizMask', 'vizPath', 'vizClosed', 'vizBoth', 'vizThick', 'vizFeather', 'start', 'end',
-    'fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH'].forEach(k => keep[k] = S.settings[k]);
+    'fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH', 'lives',
+    'camArea', 'camMask', 'camPath', 'camClosed', 'camThick', 'camFeather', 'camX', 'camY', 'camW', 'camH'].forEach(k => keep[k] = S.settings[k]);
   S.settings = Object.assign({}, S.settings, p.settings, keep);
   changed('fmt'); renderViz(true); toast('✓ Vorlage geladen: ' + p.name);
 }
@@ -618,6 +619,7 @@ async function loadProject(promise) {
     MK.mode = modeFromSettings(); await loadMaskFromServer(S.settings.vizShape === 'mask' ? S.settings.vizMask : '', 'viz');
     await loadMaskFromServer(S.settings.fxArea === 'mask' ? S.settings.fxMask : '', 'fx');
     await loadMaskFromServer(S.settings.aiArea === 'mask' ? S.settings.aiMask : '', 'ai');
+    await loadMaskFromServer(S.settings.camArea === 'mask' ? S.settings.camMask : '', 'cam');
     adopt(d.audio, true); adopt(d.image, true);
     changed('fmt'); renderViz(true);
     if ($('#loadDlg').open) $('#loadDlg').close();
@@ -636,20 +638,21 @@ $('#showProjDir').onclick = () => api('/api/show', { path: S.projDir || S.outdir
 
 /* ---------- Markieren: Fläche malen, Linie, Ring (+ KI) ---------- */
 const MK = { tab: 'hand', target: 'viz', mode: 'box', tool: 'brush', size: 36, aiPts: [], aiBase: null, ringAi: false, drawing: false, last: null, start: null, line: [], busy: '', drag: -1, sugTimer: 0 };
-const MASKC = { viz: document.createElement('canvas'), fx: document.createElement('canvas'), ai: document.createElement('canvas') };
-const MURL = { viz: '', fx: '', ai: '' };
+const MASKC = { viz: document.createElement('canvas'), fx: document.createElement('canvas'), ai: document.createElement('canvas'), cam: document.createElement('canvas') };
+const MURL = { viz: '', fx: '', ai: '', cam: '' };
 const mc = () => MASKC[MK.target];
 /* Markieren gilt für den Visualizer ODER die Bild-Effekte: M.Path = vizPath bzw. fxPath usw. */
 const P = k => (MK.target === 'viz' ? 'viz' : MK.target) + k;      // vizX / fxX / aiX
 const M = new Proxy({}, { get: (_, k) => S.settings[P(k)], set: (_, k, v) => { S.settings[P(k)] = v; return true } });
 function shp(t = MK.target) { const s = S.settings; if (t !== 'viz') return s[t + 'Area'] === 'full' ? 'box' : s[t + 'Area']; return s.vizShape }
 function setShp(v) { if (MK.target !== 'viz') S.settings[MK.target + 'Area'] = v === 'box' ? 'full' : v; else { S.settings.vizShape = v; if (v !== 'box') S.settings.vizDock = '' } }
-const fxOn = () => (S.settings.fx && S.settings.fx !== 'none') || !!S.settings.camMarked;
+const fxOn = () => S.settings.fx && S.settings.fx !== 'none';
+const camOn = () => S.settings.cam && S.settings.cam !== 'none';
 const aiOn = () => !!S.settings.ai;
-function markOn() { return MK.target === 'fx' ? fxOn() : MK.target === 'ai' ? aiOn() : S.settings.viz }
-function markTargets() { const s = S.settings; return ['viz', 'fx', 'ai'].filter(t => t === 'viz' ? s.viz : t === 'fx' ? fxOn() : aiOn()) }
+function markOn() { return MK.target === 'fx' ? fxOn() : MK.target === 'cam' ? camOn() : MK.target === 'ai' ? aiOn() : S.settings.viz }
+function markTargets() { const s = S.settings; return ['viz', 'fx', 'cam', 'ai'].filter(t => t === 'viz' ? s.viz : t === 'fx' ? fxOn() : t === 'cam' ? camOn() : aiOn()) }
 function setAi(v) { if (MK.target === 'viz') S.settings.vizAi = !!v }
-const tName = () => MK.target === 'fx' ? 'der Effekt' : MK.target === 'ai' ? 'die KI-Bewegung' : 'der Visualizer';
+const tName = () => MK.target === 'fx' ? 'der Effekt' : MK.target === 'cam' ? 'die Kamera-Bewegung' : MK.target === 'ai' ? 'die KI-Bewegung' : 'der Visualizer';
 const isTall = () => fmtOf(S.settings.fmt)[3];
 function maskSize() { return isTall() ? [540, 960] : [960, 540] }
 function ensureMask() {
@@ -677,7 +680,7 @@ function renderMark() {
   $$('#mkTarget button').forEach(b => { b.hidden = !tg.includes(b.dataset.t); b.setAttribute('aria-pressed', String(b.dataset.t === MK.target)) });
   $('#mkModes [data-m="box"]').textContent = MK.target === 'viz' ? 'Kasten' : 'Ganzes Bild';
   $$('#mkModes [data-m="line"],#mkModes [data-m="ring"]').forEach(b => { b.hidden = MK.target === 'ai' });
-  $('#mkModes').setAttribute('aria-label', MK.target === 'fx' ? 'Wo soll der Effekt wirken?' : MK.target === 'ai' ? 'Wo soll sich das Bild bewegen?' : 'Wo soll der Visualizer entstehen?');
+  $('#mkModes').setAttribute('aria-label', MK.target === 'fx' ? 'Wo soll der Effekt wirken?' : MK.target === 'cam' ? 'Wo soll sich die Kamera bewegen?' : MK.target === 'ai' ? 'Wo soll sich das Bild bewegen?' : 'Wo soll der Visualizer entstehen?');
   ensureMask();
   if (MK.tab === 'hand' && MK.tool === 'ai') MK.tool = 'brush';
   if (MK.tab === 'ai' && MK.mode === 'mask') MK.tool = 'ai';
@@ -697,7 +700,7 @@ function markHint() {
     mask: MK.tool === 'ai' ? '✨ KI-Auswahl: auf das Motiv klicken = dazunehmen · Umschalt- oder Rechtsklick = wegnehmen · mehrere Klicks verfeinern.'
       : `Fläche malen: ${tName().replace(/^d/, 'D')} erscheint nur in der markierten Fläche. Die Markierung ist im fertigen Video unsichtbar.`,
     line: MK.line.length ? 'Weiter klicken für neue Punkte · Doppelklick (oder „Fertig“) beendet die Linie.' : shp() === 'path' && !M.Closed ? 'Punkte ziehen zum Anpassen · ✨ KI verfeinern legt die Linie an die nächste Kante im Bild.'
-      : MK.target === 'fx' ? 'Klicke Punkte entlang der Stelle, an der die Lichtlinien laufen sollen · Doppelklick beendet.' : 'Klicke Punkte entlang der Stelle, an der die Balken stehen sollen · Doppelklick beendet.',
+      : MK.target === 'cam' ? 'Klicke Punkte entlang der Stelle, die sich bewegen soll · Doppelklick beendet.' : MK.target === 'fx' ? 'Klicke Punkte entlang der Stelle, an der die Lichtlinien laufen sollen · Doppelklick beendet.' : 'Klicke Punkte entlang der Stelle, an der die Balken stehen sollen · Doppelklick beendet.',
     ring: MK.ringAi ? '✨ Klick jetzt auf das Motiv – die KI legt den Ring passend darum.' : 'In die Mitte klicken und den Radius aufziehen – oder ✨ „Motiv antippen“.'
   }[MK.mode];
   if (MK.tab === 'ai') {
@@ -713,8 +716,8 @@ function markHint() {
   const fxBox = MK.target !== 'viz' && MK.mode === 'box';
   const none = (MK.mode === 'mask' && shp() !== 'mask') || ((MK.mode === 'line' || MK.mode === 'ring') && shp() !== 'path' && !MK.line.length);
   h.hidden = !markOn();
-  h.textContent = fxBox ? (MK.target === 'ai' ? 'Das ganze Bild bewegt sich. Mit „Fläche“ legst du fest, dass sich nur ein Teil bewegt – der Rest bleibt dein scharfes Original.' : 'Der Effekt wirkt auf dem ganzen Bild. Mit Fläche, Linie oder Ring legst du fest, wo genau.')
-    : t + (none && MK.mode !== 'box' ? (MK.target === 'fx' ? ' (Noch nichts markiert – bis dahin wirkt der Effekt auf dem ganzen Bild.)' : MK.target === 'ai' ? ' (Noch nichts markiert – bis dahin bewegt sich das ganze Bild.)' : ' (Noch nichts markiert – bis dahin gilt der Kasten.)') : '');
+  h.textContent = fxBox ? (MK.target === 'cam' ? 'Die Kamera bewegt das ganze Bild. Mit Fläche, Linie oder Ring bewegt sich nur ein Teil – der Rest bleibt ruhig.' : MK.target === 'ai' ? 'Das ganze Bild bewegt sich. Mit „Fläche“ legst du fest, dass sich nur ein Teil bewegt – der Rest bleibt dein scharfes Original.' : 'Der Effekt wirkt auf dem ganzen Bild. Mit Fläche, Linie oder Ring legst du fest, wo genau.')
+    : t + (none && MK.mode !== 'box' ? (MK.target === 'cam' ? ' (Noch nichts markiert – bis dahin bewegt sich das ganze Bild.)' : MK.target === 'fx' ? ' (Noch nichts markiert – bis dahin wirkt der Effekt auf dem ganzen Bild.)' : MK.target === 'ai' ? ' (Noch nichts markiert – bis dahin bewegt sich das ganze Bild.)' : ' (Noch nichts markiert – bis dahin gilt der Kasten.)') : '');
 }
 function renderMarkTools() {
   const box = $('#mkTools'); box.textContent = '';
@@ -1102,7 +1105,7 @@ function renderFx() {
   $('#camHint').textContent = cd.desc + (s.cam === 'depth' ? (info.depth ? ' Die Tiefe erkennt eine KI auf deinem PC.' : ' (KI-Modell fehlt – es wird eine einfache Tiefenschätzung benutzt.)') + ' Braucht beim Umwandeln deutlich mehr Zeit.' : '');
   $('#camSmooth').hidden = s.cam !== 'depth'; $('#camSmooth').setAttribute('aria-checked', String(!!s.camSmooth)); $('#camSmooth .switch').setAttribute('aria-checked', String(!!s.camSmooth));
   $('#camSliders').hidden = s.cam === 'none'; $('#camWhereBox').hidden = s.cam === 'none';
-  const cwm = !s.camMarked ? 'box' : wm !== 'box' ? wm : (window.CAMW || 'mask');
+  const cw0 = shp('cam'), cwm = cw0 === 'box' && MK.target === 'cam' && MK.mode !== 'box' ? MK.mode : cw0 === 'path' ? (s.camClosed ? 'ring' : 'line') : cw0;
   $$('#camWhere button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === cwm)));
   fxSliders($('#camSliders'), CAM_SLIDERS);
   const ls = $('#lookSeg'); if (!ls.childElementCount) (info.looks || []).forEach(l => ls.append(el('button', { type: 'button', 'data-v': l.id, title: l.desc, onclick: () => set('look', l.id) }, l.short)));
@@ -1135,8 +1138,7 @@ $$('#fxWhere button').forEach(b => b.onclick = () => {
   $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $$('#camWhere button').forEach(b => b.onclick = () => {
-  if (b.dataset.m === 'box') { set('camMarked', false); return }
-  window.CAMW = b.dataset.m; S.settings.camMarked = true; MK.target = 'fx'; pickMode(b.dataset.m); set('camMarked', true);
+  MK.target = 'cam'; pickMode(b.dataset.m);
   $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $('#fxColor').oninput = e => { S.settings.fxColor = e.target.value; FXS.key = ''; saveSettings(); refreshCommand(); renderFx() };
@@ -2240,6 +2242,7 @@ applyTheme(S.theme);
     S.presets = info.presets || []; renderPresets();
     MK.mode = modeFromSettings(); if (S.settings.vizShape === 'mask') loadMaskFromServer(S.settings.vizMask, 'viz');
     if (S.settings.fxArea === 'mask') loadMaskFromServer(S.settings.fxMask, 'fx');
+    if (S.settings.camArea === 'mask') loadMaskFromServer(S.settings.camMask, 'cam');
     if (S.settings.aiArea === 'mask') loadMaskFromServer(S.settings.aiMask, 'ai');
     renderFx(); refreshAi();
     if (KIWIN) kiBoot();

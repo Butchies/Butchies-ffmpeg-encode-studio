@@ -25,7 +25,7 @@ except Exception:  # noqa: BLE001
 
 APP_NAME = 'ffmpeg_encode Studio'
 APP_DIRNAME = 'ffmpeg_encode Studio'      # Ordnername für Einstellungen/Videos bleibt (deine Daten bleiben erhalten)
-VERSION = '1.14.0'
+VERSION = '1.15.0'
 WEBSITE = 'https://butchies-groove.duckdns.org'
 FROZEN = getattr(sys, 'frozen', False)
 BASE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
@@ -347,6 +347,10 @@ def clean_settings(s):
         out['fxMask'] = ''
         if out.get('fxArea') == 'mask':
             out['fxArea'] = 'full'
+    if out.get('camMask') and out['camMask'] not in MASKS:
+        out['camMask'] = ''
+        if out.get('camArea') == 'mask':
+            out['camArea'] = 'full'
     return out
 
 
@@ -1423,6 +1427,9 @@ def save_project(name, settings, audio_tok, image_tok):
         mp = MASKS.get(meta['settings'].get('fxMask') or '')
         if meta['settings'].get('fxArea') == 'mask' and mp and Path(mp).is_file():
             z.write(mp, 'effekt-maske.png')
+        mp = MASKS.get(meta['settings'].get('camMask') or '')
+        if meta['settings'].get('camArea') == 'mask' and mp and Path(mp).is_file():
+            z.write(mp, 'kamera-maske.png')
         mp = MASKS.get(meta['settings'].get('aiMask') or '')
         if meta['settings'].get('aiArea') == 'mask' and mp and Path(mp).is_file():
             z.write(mp, 'ki-maske.png')
@@ -1442,7 +1449,7 @@ def open_project(path):
         except (KeyError, ValueError):
             raise ValueError('In der Projektdatei fehlen die Einstellungen.')
         out = {'settings': dict(meta.get('settings') or {}), 'name': Path(path).stem}
-        for fn, key in (('maske.png', 'vizMask'), ('effekt-maske.png', 'fxMask'), ('ki-maske.png', 'aiMask')):
+        for fn, key in (('maske.png', 'vizMask'), ('effekt-maske.png', 'fxMask'), ('ki-maske.png', 'aiMask'), ('kamera-maske.png', 'camMask')):
             if fn in z.namelist():
                 tok = secrets.token_hex(8)
                 dest = STAGE / ('mask-%s.png' % tok)

@@ -83,15 +83,29 @@ DEFAULTS = {
     'fx': 'none', 'fxColorMode': 'auto', 'fxColor': '#ffd27a', 'fxAmount': 50, 'fxSpeed': 50, 'fxSize': 50, 'fxAlpha': 85,
     'fxAngle': -20, 'fxBeat': True, 'fxSeed': 11,
     'cam': 'none', 'camAmount': 50, 'camSpeed': 40,
-    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camMarked': False, 'camSmooth': False, 'lives': [],
+    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camSmooth': False, 'lives': [],
     # Wo der Effekt wirkt (gilt nur für dieses Video / Projekt, nicht für Vorlagen)
     'fxArea': 'full', 'fxMask': '', 'fxPath': [], 'fxClosed': False, 'fxThick': 8.0, 'fxFeather': 1.0,
     'fxX': 0.0, 'fxY': 0.0, 'fxW': 100.0, 'fxH': 100.0,
+    # Wo die Kamera-Bewegung wirkt (eigener Bereich, unabhängig vom Effekt)
+    'camArea': 'full', 'camMask': '', 'camPath': [], 'camClosed': False, 'camThick': 8.0, 'camFeather': 1.0,
+    'camX': 0.0, 'camY': 0.0, 'camW': 100.0, 'camH': 100.0,
 }
-MARK_KEYS = ('lives', 'fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH')
+AREA_SUF = ('Area', 'Mask', 'Path', 'Closed', 'Thick', 'Feather', 'X', 'Y', 'W', 'H')
+
+
+def sub(s, p):
+    """Bereich mit Vorsilbe p (z. B. 'cam') als fx-Bereich lesen, damit area()/Masken wiederverwendet werden."""
+    d = dict(s)
+    for k in AREA_SUF:
+        d['fx' + k] = s[p + k]
+    return d
+MARK_KEYS = ('lives', 'fxArea', 'fxMask', 'fxPath', 'fxClosed', 'fxThick', 'fxFeather', 'fxX', 'fxY', 'fxW', 'fxH',
+             'camArea', 'camMask', 'camPath', 'camClosed', 'camThick', 'camFeather', 'camX', 'camY', 'camW', 'camH')
 LIMITS = {'fxAmount': (1, 100), 'fxSpeed': (1, 100), 'fxSize': (1, 100), 'fxAlpha': (5, 100), 'fxAngle': (-75, 75),
           'fxSeed': (0, 999999), 'camAmount': (1, 100), 'camSpeed': (1, 100), 'lookAmount': (1, 100), 'lookSpeed': (1, 100), 'fxThick': (2, 40), 'fxFeather': (0, 5),
-          'fxX': (0, 98), 'fxY': (0, 98), 'fxW': (2, 100), 'fxH': (2, 100)}
+          'fxX': (0, 98), 'fxY': (0, 98), 'fxW': (2, 100), 'fxH': (2, 100),
+          'camThick': (2, 40), 'camFeather': (0, 5), 'camX': (0, 98), 'camY': (0, 98), 'camW': (2, 100), 'camH': (2, 100)}
 HEX = re.compile(r'#[0-9a-fA-F]{6}')
 
 
@@ -111,7 +125,7 @@ def clean(s, out):
                     pass
             out[k] = items
             continue
-        if k == 'fxPath':
+        if k in ('fxPath', 'camPath'):
             pts = []
             for q in (val if isinstance(val, list) else [])[:400]:
                 try:
@@ -119,7 +133,7 @@ def clean(s, out):
                 except (TypeError, ValueError, IndexError):
                     pass
             val = pts
-        elif k in ('fx', 'fxColorMode', 'fxColor', 'cam', 'fxArea', 'fxMask', 'look'):
+        elif k in ('fx', 'fxColorMode', 'fxColor', 'cam', 'fxArea', 'fxMask', 'camArea', 'camMask', 'look'):
             val = str(val or '')
         elif isinstance(v, bool):
             val = bool(val)
@@ -138,7 +152,6 @@ def clean(s, out):
     if out['cam'] not in CAM_IDS:
         out['cam'] = 'none'
     out['camSmooth'] = bool(out.get('camSmooth')) and out['cam'] == 'depth'
-    out['camMarked'] = bool(out.get('camMarked')) and out['cam'] != 'none' and out['fxArea'] != 'full'
     if out['look'] not in LOOK_IDS:
         out['look'] = 'none'
     if out['fxColorMode'] not in COLOR_MODES:
@@ -155,6 +168,18 @@ def clean(s, out):
         out['fxArea'] = 'full'
     out['fxW'] = min(out['fxW'], 100 - out['fxX'])
     out['fxH'] = min(out['fxH'], 100 - out['fxY'])
+    if out['camArea'] not in ('full', 'mask', 'path'):
+        out['camArea'] = 'full'
+    if not re.fullmatch(r'[0-9a-f]{0,32}', out['camMask']):
+        out['camMask'] = ''
+    if out['camArea'] == 'mask' and not out['camMask']:
+        out['camArea'] = 'full'
+    if out['camArea'] == 'path' and len(out['camPath']) < 2:
+        out['camArea'] = 'full'
+    if out['cam'] == 'none':
+        out['camArea'] = 'full'
+    out['camW'] = min(out['camW'], 100 - out['camX'])
+    out['camH'] = min(out['camH'], 100 - out['camY'])
     return out
 
 
@@ -675,7 +700,8 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
     def add(name, kind):
         info['inputs'][kind] = '[%d:v]' % (first_index + len(files))
         files.append(name)
-    cm = bool(s.get('camMarked')) and s['fxArea'] != 'full'
+    cs = sub(s, 'cam')
+    cm = s['cam'] != 'none' and s['camArea'] != 'full'
     lbs = life_boxes(s, W, H)
     info['lives'] = lbs
     if workdir is None or np is None:
@@ -723,17 +749,17 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
         cv2.imencode('.png', life_mask(b))[1].tofile(str(lp))
         add(str(lp), 'life%d' % i)
     if cm:                                                   # Kamera nur im markierten Bereich: Maske in voller Bildgröße
-        cx, cy, cw, ch = area(s, W, H)
+        cx, cy, cw, ch = area(cs, W, H)
         mp = wd / ('cam-maske-%s.png' % tag)
-        if s['fxArea'] == 'mask':
-            src = masks.get(s['fxMask'])
+        if cs['fxArea'] == 'mask':
+            src = masks.get(cs['fxMask'])
             if src and Path(src).is_file() and mark:
-                mark.mask_crop(src, W, H, cx, cy, cw, ch, mp, s['fxFeather'])
+                mark.mask_crop(src, W, H, cx, cy, cw, ch, mp, cs['fxFeather'])
                 small = cv2.imdecode(np.fromfile(str(mp), np.uint8), cv2.IMREAD_GRAYSCALE)
             else:
                 small = None
         else:
-            small = path_band_mask(s, W, H, cx, cy, cw, ch)
+            small = path_band_mask(cs, W, H, cx, cy, cw, ch)
         if small is not None:
             full = np.zeros((H, W), np.uint8)
             sh, sw = small.shape[:2]
