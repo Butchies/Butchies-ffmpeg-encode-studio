@@ -114,7 +114,9 @@ foreach ($c in $marks) {
 $info = Invoke-RestMethod "$base/api/info" -Headers $h
 "Grafikkarte: $($info.gpu.text) | KI-Video: $($info.gpu.video_ai) – $($info.gpu.video_text)" | Tee-Object -FilePath $Out -Append
 "Effekte: $($info.fx.effects.Count) · Kameras: $($info.fx.cams.Count) · Tiefen-KI: $($info.fx.depth)" | Tee-Object -FilePath $Out -Append
-if ($info.fx.effects.Count -ne 10) { throw 'Effekt-Liste unvollständig' }
+if ($info.fx.effects.Count -ne 19) { throw 'Effekt-Liste unvollständig' }
+if ($info.fx.cams.Count -ne 10) { throw 'Kamera-Liste unvollständig' }
+if ($info.fx.looks.Count -ne 9) { throw 'Look-Liste unvollständig' }
 if (-not $info.fx.depth) { throw 'Tiefen-KI (Depth Anything) nicht mitgeliefert' }
 & $ff -v error -y -f lavfi -i "color=c=0x23304a:s=1600x900,drawbox=x=0:y=600:w=1600:h=300:color=0x3a2a20:t=fill,drawbox=x=700:y=380:w=180:h=400:color=0x151515:t=fill" -frames:v 1 "$work\landschaft.png"
 $l = Stage "$work\landschaft.png" 'image'
