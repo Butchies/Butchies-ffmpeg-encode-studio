@@ -1,4 +1,4 @@
-**ffmpeg_encode Studio 1.15.0** – MP3 + Bild → fertiges YouTube-Video (4K, 1440p, 1080p, Shorts 9:16, Shorts 4K).
+**ffmpeg_encode Studio 1.15.1** – MP3 + Bild → fertiges YouTube-Video (4K, 1440p, 1080p, Shorts 9:16, Shorts 4K).
 
 **Installieren:** `ffmpeg_encode_Studio-Setup.exe` herunterladen und starten. Es werden keine Administratorrechte gebraucht.
 FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingerichtet.
@@ -10,7 +10,9 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - Grafikkarte automatisch (NVIDIA NVENC, Intel Quick Sync, AMD AMF), sonst CPU – mit automatischem Rückfall
 - Fortschritt in Prozent, Warteschlange, 7 Designs und Start-/Abschieds-Animation der Butchies-Webseite
 
-**Neu in 1.15.0 – Eigene Bereiche**
+**Neu in 1.15.1:** Bei Shorts läuft das Anhören jetzt über den ganzen Song (zum Stellen-Suchen). Nur das fertige Video ist auf 3:00 begrenzt.
+
+**In 1.15.0 – Eigene Bereiche**
 - **Effekt und Kamera sind jetzt unabhängig:** Jeder hat seinen eigenen Bereich (ganzes Bild, Fläche, Linie oder Ring). So kann z. B. der Effekt auf dem ganzen Bild laufen und die Kamera nur auf einer markierten Fläche. Im Vorschaubild wählst du oben „✨ Effekt“ oder „🎥 Kamera“ zum Markieren. Die Bereiche werden in Projekten mitgespeichert.
 
 **In 1.14.0 – Leben im Bild**

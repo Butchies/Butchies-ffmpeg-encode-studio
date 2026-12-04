@@ -84,6 +84,8 @@ const secDe = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',') + ' s'
 const size = b => b > 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.round(b / 1e3) + ' KB';
 const fmtOf = id => FORMATS.find(f => f[0] === id) || FORMATS[0];
 const audioDur = () => (S.audio && S.audio.info.duration) || 0;
+// Shorts ohne eigenes Ende: nur das fertige Video ist auf 3:00 begrenzt – beim Anhören/Suchen läuft der ganze Song
+const freeListen = () => { const s = S.settings; return !!fmtOf(s.fmt)[3] && !String(s.end == null ? '' : s.end).trim() };
 function ask(title, text, yes = 'OK') {
   return new Promise(res => {
     const d = $('#askDlg'); $('#askTitle').textContent = title; $('#askText').textContent = text; $('#askYes').textContent = yes;
@@ -1881,7 +1883,7 @@ $('#playBtn').onclick = () => {
   if (!S.audio) return;
   if (aud.paused) {
     const st = (S.meta && S.meta.start) || 0, en = st + ((S.meta && S.meta.duration) || 0);
-    if (aud.currentTime < st || aud.currentTime >= en - .2) aud.currentTime = st;
+    if (aud.currentTime < st || (!freeListen() && aud.currentTime >= en - .2) || aud.currentTime >= audioDur() - .2) aud.currentTime = st;
     liveAudio(); if (LIVE.ctx && LIVE.ctx.state === 'suspended') LIVE.ctx.resume();
     aud.play().catch(() => toast('Abspielen nicht möglich', true));
   } else aud.pause();
@@ -1893,23 +1895,23 @@ aud.ontimeupdate = () => {
   if (document.activeElement !== $('#seek')) $('#seek').value = Math.round(aud.currentTime / total * 1000);
   const head = $('#tlHead'); head.style.display = 'block'; head.style.left = (aud.currentTime / total * 100) + '%';
   if (!S.meta) return;
-  const rel = aud.currentTime - S.meta.start, d = S.meta.duration, s = S.settings;
+  const rel = aud.currentTime - S.meta.start, d = S.meta.duration, s = S.settings, past = freeListen() && rel > d;
   $('#timeChip').textContent = `${mmss(Math.max(0, rel))} / ${mmss(d)}`;
   // Fades in der Vorschau nachspielen
   let veil = 0;
-  if (s.target !== 'a') {
+  if (s.target !== 'a' && !past) {
     if (S.meta.fadeIn > 0 && rel < S.meta.fadeIn) veil = 1 - Math.max(rel, 0) / S.meta.fadeIn;
     if (S.meta.fadeOut > 0 && rel > d - S.meta.fadeOut) veil = Math.max(veil, (rel - (d - S.meta.fadeOut)) / S.meta.fadeOut);
-    if (rel < 0 || rel > d) veil = 1;
+    if (rel < 0 || (rel > d && !freeListen())) veil = 1;
   }
   const v = $('#fadeVeil'); v.style.background = s.color === 'white' ? '#fff' : '#000'; v.style.opacity = aud.paused ? 0 : Math.min(1, veil);
   let vol = 1;
-  if (s.target !== 'v') {
+  if (s.target !== 'v' && !past) {
     if (S.meta.fadeIn > 0 && rel < S.meta.fadeIn) vol = Math.max(rel, 0) / S.meta.fadeIn;
     if (S.meta.fadeOut > 0 && rel > d - S.meta.fadeOut) vol = Math.min(vol, Math.max(0, d - rel) / S.meta.fadeOut);
   }
   aud.volume = Math.min(1, Math.max(0, vol));
-  if (rel >= d && !aud.paused) { aud.pause(); $('#fadeVeil').style.opacity = 0 }
+  if (rel >= d && !aud.paused && !freeListen()) { aud.pause(); $('#fadeVeil').style.opacity = 0 }
 };
 aud.onloadedmetadata = () => { $('#tDur').textContent = mmss(audioDur() || aud.duration) };
 $('#seek').oninput = e => { const total = audioDur() || aud.duration || 0; aud.currentTime = e.target.value / 1000 * total };
