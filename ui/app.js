@@ -2251,14 +2251,17 @@ async function resetLearn(part) {
 }
 $('#learnBtn').onclick = () => { $('#lnList').textContent = ''; $('#learnDlg').showModal(); drawLearn().catch(e => toast(e.message, true)) };
 $('#lnResetAll').onclick = () => resetLearn('');
-$('#updLater').onclick = () => { $('#updBar').hidden = true };
 $('#updGo').onclick = () => { $('#updBar').hidden = true; openSettings('upd', true) };
-setTimeout(async () => {
+let updSeen = '';
+async function updCheck() {
   const st = await api('/api/settings').catch(() => null);
   if (KIWIN || (st && st.upd_auto === false)) return;          // automatische Suche abgeschaltet
   const u = await api('/api/update').catch(() => null); LN.update = u;
-  if (u && u.newer) { $('#updText').textContent = `⬆️ Neue Version ${u.latest} ist verfügbar (mit verbesserter KI und Fehlerkorrekturen) – du hast ${u.current}.`; $('#updBar').hidden = false }
-}, 2500);
+  if (u && u.newer && u.latest !== updSeen) { $('#updText').textContent = `⬆️ Neue Version ${u.latest} ist verfügbar – du hast ${u.current}.`; $('#updBar').hidden = false }
+}
+$('#updLater').onclick = () => { updSeen = (LN.update && LN.update.latest) || ''; $('#updBar').hidden = true };
+setTimeout(updCheck, 2500);
+setInterval(updCheck, 15 * 60 * 1000);                          // danach alle 15 Minuten – sobald eins da ist, kommt die Meldung
 
 
 /* ---------- Einstellungen (1.9.0): Updates · KI-Hardware · Speicher ---------- */

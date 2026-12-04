@@ -1069,8 +1069,8 @@ UPDATE = {'t': 0, 'data': None}
 
 
 def update_check():
-    """Neueste Version auf GitHub (höchstens alle 6 Stunden nachsehen)."""
-    if UPDATE['data'] is not None and time.time() - UPDATE['t'] < 6 * 3600:
+    """Neueste Version auf GitHub (höchstens alle 10 Minuten nachsehen, bei Fehlern nach 2 Minuten wieder)."""
+    if UPDATE['data'] is not None and time.time() - UPDATE['t'] < (120 if UPDATE['data'].get('error') else 600):
         return UPDATE['data']
     import urllib.request
     res = {'current': VERSION, 'latest': '', 'newer': False, 'url': '', 'setup': '', 'size': 0, 'notes': ''}

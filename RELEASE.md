@@ -15,6 +15,7 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - **2 neue Verzerr-Effekte:** Hitzeflimmern und Wasserwellen (am besten auf einer markierten Fläche).
 - **Neuer Bereich „Look“ (ganzes Bild):** Takt-Puls, Blitz im Takt, Glitch, Lichtlecks, Vignette atmet, Film-Körnung, Retro-VHS, Farbspiel. Die Takt-Looks folgen dem erkannten Takt des Songs.
 - **6 neue Kamera-Bewegungen:** Zoom heraus, Schwenk hoch/runter, Sanftes Kreisen, Handkamera, Takt-Zoom, Sanft gemischt.
+- Der Updater schaut jetzt alle 15 Minuten nach und meldet sofort, sobald eine neue Version da ist (vorher nur beim Start und dann alle 6 Stunden). „Später“ merkt sich die Version.
 - Fix: Die Befehlsanzeige stürzte bei „Fließen“ ab.
 
 **Neu in 1.12.0 – Untertitel für YouTube (KI)**
