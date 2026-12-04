@@ -500,11 +500,25 @@ function showMarks(on) {
 }
 
 /* Vorschau mit Ton (echter FFmpeg-Clip) */
+let PREVLEN = +localStorage.getItem('fes-prevlen') === 15 ? 15 : 6;
+function prevLenUi() {
+  ['#vizPreviewBtn', '#vizPreviewBtn2', '#fxPreviewBtn'].forEach(id => {
+    const b = $(id); if (!b) return;
+    const t = [...b.childNodes].reverse().find(n => n.nodeType === 3);
+    if (t) t.textContent = id === '#vizPreviewBtn2' ? '▶ Vorschau mit Ton' + (PREVLEN === 15 ? ' (15 s)' : '') : 'Vorschau mit Ton (' + PREVLEN + ' s)';
+    if (!b.nextElementSibling || !b.nextElementSibling.classList.contains('prevlen')) {
+      const g = el('span', { class: 'seg prevlen', role: 'group', 'aria-label': 'Länge der Vorschau' },
+        ...[6, 15].map(n => el('button', { type: 'button', 'data-n': n, title: 'Vorschau ' + n + ' Sekunden', onclick: () => { PREVLEN = n; try { localStorage.setItem('fes-prevlen', n) } catch (_) {} prevLenUi() } }, n + ' s')));
+      b.after(g);
+    }
+    b.nextElementSibling.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.n === PREVLEN)));
+  });
+}
 async function previewViz() {
   if (!S.audio || !S.image) { toast('Für die Vorschau zuerst Song und Bild hineinziehen'); return }
   const my = ++clipSeq; $('#stillBusy').hidden = false; toast('Vorschau wird gerendert …');
   try {
-    const d = await api('/api/viz-preview', { settings: S.settings, audio: S.audio.token, image: S.image.token });
+    const d = await api('/api/viz-preview', { settings: S.settings, audio: S.audio.token, image: S.image.token, seconds: PREVLEN });
     if (my !== clipSeq) return;
     if ($('#vizDlg').open) $('#vizDlg').close();
     aud.pause();
@@ -514,7 +528,7 @@ async function previewViz() {
   } catch (e) { toast(e.message, true) }
   finally { if (my === clipSeq) $('#stillBusy').hidden = true }
 }
-$('#vizPreviewBtn').onclick = previewViz;
+$('#vizPreviewBtn').onclick = previewViz; prevLenUi();
 $('#vizPreviewBtn2').onclick = previewViz;
 
 /* echte Frequenzen beim Anhören */
@@ -1063,7 +1077,8 @@ function renderFx() {
   $('#fxDesc').textContent = cur.desc;
   const camName = (info.cams.find(c => c.id === s.cam) || info.cams[0]).name;
   const lookName = ((info.looks || []).find(l => l.id === s.look) || { name: '' }).name, lk = s.look !== 'none';
-  const chipParts = [on ? cur.name : '', s.cam !== 'none' ? camName : '', lk ? lookName : ''].filter(Boolean);
+  const nLive = (s.lives || []).length;
+  const chipParts = [on ? cur.name : '', s.cam !== 'none' ? camName : '', lk ? lookName : '', nLive ? 'Leben ×' + nLive : ''].filter(Boolean);
   $('#fxChip').textContent = chipParts.length ? chipParts.join(' + ') : 'Aus';
   $('#fxChip').classList.toggle('acc', !!chipParts.length);
   $('#fxBody').classList.toggle('off', !on);
@@ -1085,6 +1100,7 @@ function renderFx() {
   $$('#camSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.cam)));
   const cd = info.cams.find(c => c.id === s.cam) || info.cams[0];
   $('#camHint').textContent = cd.desc + (s.cam === 'depth' ? (info.depth ? ' Die Tiefe erkennt eine KI auf deinem PC.' : ' (KI-Modell fehlt – es wird eine einfache Tiefenschätzung benutzt.)') + ' Braucht beim Umwandeln deutlich mehr Zeit.' : '');
+  $('#camSmooth').hidden = s.cam !== 'depth'; $('#camSmooth').setAttribute('aria-checked', String(!!s.camSmooth)); $('#camSmooth .switch').setAttribute('aria-checked', String(!!s.camSmooth));
   $('#camSliders').hidden = s.cam === 'none'; $('#camWhereBox').hidden = s.cam === 'none';
   const cwm = !s.camMarked ? 'box' : wm !== 'box' ? wm : (window.CAMW || 'mask');
   $$('#camWhere button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === cwm)));
@@ -1093,7 +1109,7 @@ function renderFx() {
   $$('#lookSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.look)));
   const ld = (info.looks || []).find(l => l.id === s.look); $('#lookHint').textContent = ld ? ld.desc + (['pulse', 'flash', 'glitch'].includes(s.look) ? ' Der Takt wird aus dem Song erkannt.' : '') : '';
   $('#lookSliders').hidden = !lk; fxSliders($('#lookSliders'), LOOK_SLIDERS);
-  $('#fxPreviewBtn').disabled = !on && s.cam === 'none' && !lk;
+  $('#fxPreviewBtn').disabled = !on && s.cam === 'none' && !lk && !nLive;
 }
 function fxSliders(box, list) {
   const key = list.map(q => q[0]).join();
@@ -1124,8 +1140,57 @@ $$('#camWhere button').forEach(b => b.onclick = () => {
   $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $('#fxColor').oninput = e => { S.settings.fxColor = e.target.value; FXS.key = ''; saveSettings(); refreshCommand(); renderFx() };
+$('#camSmooth').onclick = () => set('camSmooth', !S.settings.camSmooth);
 $('#fxBeat').onclick = () => set('fxBeat', !S.settings.fxBeat);
 $('#fxPreviewBtn').onclick = previewViz;
+
+/* ---------- Leben im Bild: mehrere Stellen mit eigener Bewegung ---------- */
+const LIFE_KINDS = [['breathe', 'Atmen'], ['look', 'Blick wandert'], ['blink', 'Blinzeln'], ['sway', 'Kopf wiegen'], ['float', 'Schweben']];
+const LIFE = { sel: -1, drag: null };
+const lives = () => S.settings.lives || (S.settings.lives = []);
+function lifeSave() { saveSettings(); refreshCommand() }
+function renderLife() {
+  if (!S.settings) return;
+  const L = lives(), list = $('#lifeList'), layer = $('#lifeLayer');
+  if (!list || !layer) return;
+  if (LIFE.drag) return;
+  list.textContent = ''; layer.textContent = '';
+  L.forEach((q, i) => {
+    const sl = (key, label) => el('label', {}, el('span', {}, label + ' ' + q[key] + ' %'), el('input', { type: 'range', min: 1, max: 100, value: q[key],
+      oninput: e => { q[key] = +e.target.value; e.target.previousSibling.textContent = label + ' ' + q[key] + ' %'; lifeSave() } }));
+    const sel = el('select', { 'aria-label': 'Bewegung', onchange: e => { q.kind = e.target.value; changed('lives') } },
+      ...LIFE_KINDS.map(([id, n]) => el('option', { value: id, selected: id === q.kind }, n)));
+    list.append(el('div', { class: 'life-row' + (i === LIFE.sel ? ' sel' : ''), onclick: () => { LIFE.sel = i; renderLife() } },
+      el('span', { class: 'num' }, String(i + 1)), sel,
+      el('button', { type: 'button', class: 'btn small del', title: 'Stelle entfernen', 'aria-label': 'Stelle entfernen', onclick: e => { e.stopPropagation(); L.splice(i, 1); LIFE.sel = -1; changed('lives') } }, '✕'),
+      el('div', { class: 'lr-sl' }, sl('amount', 'Stärke'), sl('speed', 'Tempo'))));
+    const b = el('div', { class: 'lbox' + (i === LIFE.sel ? ' sel' : ''), style: `left:${q.x}%;top:${q.y}%;width:${q.w}%;height:${q.h}%`, title: 'Ziehen zum Verschieben, Punkt unten rechts zum Vergrößern' },
+      el('b', {}, String(i + 1)), el('i', { 'data-h': 'se', 'aria-hidden': 'true' }));
+    b.addEventListener('pointerdown', e => {
+      const fr = $('#frame').getBoundingClientRect();
+      LIFE.sel = i; LIFE.drag = { i, mode: e.target.dataset.h ? 'size' : 'move', fr, sx: e.clientX, sy: e.clientY, o: { ...q }, box: b };
+      b.setPointerCapture(e.pointerId); e.preventDefault();
+      list.querySelectorAll('.life-row').forEach((r, k) => r.classList.toggle('sel', k === i));
+    });
+    b.addEventListener('pointermove', e => {
+      const d = LIFE.drag; if (!d || d.i !== i) return;
+      const dx = (e.clientX - d.sx) / d.fr.width * 100, dy = (e.clientY - d.sy) / d.fr.height * 100;
+      if (d.mode === 'move') { q.x = Math.min(Math.max(d.o.x + dx, 0), 100 - q.w); q.y = Math.min(Math.max(d.o.y + dy, 0), 100 - q.h) }
+      else { q.w = Math.min(Math.max(d.o.w + dx, 3), 100 - q.x); q.h = Math.min(Math.max(d.o.h + dy, 3), 100 - q.y) }
+      Object.assign(d.box.style, { left: q.x + '%', top: q.y + '%', width: q.w + '%', height: q.h + '%' });
+    });
+    const end = () => { if (!LIFE.drag) return; LIFE.drag = null; q.x = +q.x.toFixed(2); q.y = +q.y.toFixed(2); q.w = +q.w.toFixed(2); q.h = +q.h.toFixed(2); changed('lives') };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+    layer.append(b);
+  });
+}
+$('#lifeAdd').onclick = () => {
+  const L = lives();
+  if (L.length >= 8) { toast('Mehr als 8 Stellen gehen nicht', true); return }
+  const o = L.length * 3;
+  L.push({ kind: 'blink', x: Math.min(35 + o, 60), y: Math.min(35 + o, 70), w: 25, h: 14, amount: 50, speed: 40 }); LIFE.sel = L.length - 1; changed('lives');
+  $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
 
 /* Skizze im Vorschaubild (das echte Ergebnis zeigt „Vorschau mit Ton“) */
 const FXS = { key: '', parts: [], t: 0, last: 0 };
@@ -1701,7 +1766,7 @@ setupFolds();
 const saveSettings = debounce(() => api('/api/config', { settings: S.settings }).catch(() => {}), 600);
 function changed(what) {
   const s = S.settings;
-  renderFormats(); renderFits(); renderFps(); renderEnc(); renderSeg('#colorSeg', 'color'); renderViz(); renderFx(); renderShort(); renderAi(); foldSummaries(); kiSend();
+  renderLife(); renderFormats(); renderFits(); renderFps(); renderEnc(); renderSeg('#colorSeg', 'color'); renderViz(); renderFx(); renderShort(); renderAi(); foldSummaries(); kiSend();
   if (what === 'image' || what === 'fmt' || what === 'fit' || what === 'audio') aiInfo();
   $('#fadeIn').value = s.fadeIn; $('#fadeOut').value = s.fadeOut;
   $('#fiVal').textContent = secDe(s.fadeIn); $('#foVal').textContent = secDe(s.fadeOut);

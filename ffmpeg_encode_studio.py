@@ -25,7 +25,7 @@ except Exception:  # noqa: BLE001
 
 APP_NAME = 'ffmpeg_encode Studio'
 APP_DIRNAME = 'ffmpeg_encode Studio'      # Ordnername für Einstellungen/Videos bleibt (deine Daten bleiben erhalten)
-VERSION = '1.13.0'
+VERSION = '1.14.0'
 WEBSITE = 'https://butchies-groove.duckdns.org'
 FROZEN = getattr(sys, 'frozen', False)
 BASE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
@@ -634,12 +634,13 @@ def transition_preview(img_path, out_mp4, s, which):
     return r.returncode == 0 and Path(out_mp4).is_file()
 
 
-def viz_preview(audio, img_path, out_mp4, s):
-    """6-Sekunden-Clip (640 px, mit Ton) – genau wie im fertigen Video, nur kleiner."""
+def viz_preview(audio, img_path, out_mp4, s, seconds=6):
+    """Kurzer Clip (6 oder 15 Sekunden, 640 px, mit Ton) – genau wie im fertigen Video, nur kleiner."""
+    seconds = 15 if int(seconds or 6) >= 15 else 6
     total = audio['info'].get('duration') or 0
     start, dur, _, _, _ = timing(s, total)
-    off = start + max(0.0, min(dur * 0.35, dur - 6))
-    s2 = dict(s, start=num(off), end=num(min(off + 6, total or off + 6)), fadeIn=0.3, fadeOut=0.3, transIn='fade', transOut='fade')
+    off = start + max(0.0, min(dur * 0.35, dur - seconds))
+    s2 = dict(s, start=num(off), end=num(min(off + seconds, total or off + seconds)), fadeIn=0.3, fadeOut=0.3, transIn='fade', transOut='fade')
     _, W, H, _ = FORMATS[s['fmt']]
     k = 640 / max(W, H)
     still = Path(str(out_mp4) + '.png')
@@ -649,7 +650,7 @@ def viz_preview(audio, img_path, out_mp4, s):
     name = Path(str(out_mp4)).name + '.snd.txt'
     cmd = make_sound_cmds(audio['path'], s2, total, name)
     args, _ = encode_command(still, audio['path'], out_mp4, s2, total, scale=k, fast=True, cmdfile=cmd, mark_dir=STAGE, tag='prev')
-    r = subprocess.run(args, capture_output=True, timeout=240, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, cwd=str(STAGE))
+    r = subprocess.run(args, capture_output=True, timeout=240 if seconds <= 6 else 600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, cwd=str(STAGE))
     still.unlink(missing_ok=True)
     if cmd:
         (STAGE / cmd).unlink(missing_ok=True)
@@ -2023,7 +2024,7 @@ class Handler(BaseHTTPRequestHandler):
                 key = secrets.token_hex(6)
                 for old in STAGE.glob('clip-*.mp4'):
                     old.unlink(missing_ok=True)
-                ok, err = viz_preview(a, i['path'], STAGE / ('clip-%s.mp4' % key), s)
+                ok, err = viz_preview(a, i['path'], STAGE / ('clip-%s.mp4' % key), s, data.get('seconds') or 6)
                 if not ok:
                     return self.send_json(500, {'error': 'Vorschau fehlgeschlagen: ' + err})
                 return self.send_json(200, {'url': '/api/clip/' + key})

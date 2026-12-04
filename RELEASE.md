@@ -10,6 +10,11 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - Grafikkarte automatisch (NVIDIA NVENC, Intel Quick Sync, AMD AMF), sonst CPU – mit automatischem Rückfall
 - Fortschritt in Prozent, Warteschlange, 7 Designs und Start-/Abschieds-Animation der Butchies-Webseite
 
+**Neu in 1.14.0 – Leben im Bild**
+- **Leben im Bild:** Du setzt Kästen auf Stellen im Vorschaubild (Augen, Gesicht, Körper …). Jede Stelle bekommt ihre eigene ganz leichte Bewegung: Atmen, Blick wandert, Blinzeln, Kopf wiegen oder Schweben, mit eigener Stärke und eigenem Tempo. Bis zu 8 Stellen, die Bewegung wirkt zusammen mit jeder Kamerafahrt (auch der 3D-Fahrt). Am schönsten bei Gemälden und Illustrationen.
+- **Vorschau mit Ton wahlweise 6 oder 15 Sekunden** (Schalter neben dem Vorschau-Knopf, wird gemerkt).
+- Die weiche 3D-Kamerafahrt ist jetzt ein Zusatzschalter „Extra weich“ (standardmäßig aus). Ohne Schalter läuft die bisherige 3D-Fahrt.
+
 **Neu in 1.13.0 – Mehr Effekte**
 - **7 neue Partikel-Effekte:** Glut & Asche, Konfetti, Blütenblätter, Seifenblasen, Sternenhimmel, Herzen, Musiknoten.
 - **2 neue Verzerr-Effekte:** Hitzeflimmern und Wasserwellen (am besten auf einer markierten Fläche).
@@ -18,7 +23,7 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - Der Updater schaut jetzt alle 15 Minuten nach und meldet sofort, sobald eine neue Version da ist (vorher nur beim Start und dann alle 6 Stunden). „Später“ merkt sich die Version.
 - **Kamera nur im markierten Bereich:** Bei jeder Kamera-Bewegung gibt es „Wo bewegt sich die Kamera?“ (Ganzes Bild / Fläche / Linie / Ring) – nur dort bewegt sich das Bild, der Rest bleibt ruhig.
 - Fix: Die Effekte (Partikel) laufen jetzt deutlich weicher, auch bei langsamer Bewegung (vorher sprangen sie in ganzen Pixeln).
-- Fix: Die 3D-Kamerafahrt gleitet jetzt ruckelfrei (Tiefenebenen mit Teilpixel-Genauigkeit statt Pixelsprüngen). Braucht etwas mehr Rechenzeit.
+- Neu: Bei der 3D-Kamerafahrt gibt es den Schalter „Extra weich“ (Tiefenebenen mit Teilpixel-Genauigkeit, ruckelfrei, braucht mehr Rechenzeit). Standard bleibt die bisherige 3D-Fahrt.
 - Fix: Der Modell-Download der Untertitel-KI zeigt jetzt MB und Tempo, versucht es bei Abbruch bis zu 6-mal und macht dort weiter, wo er aufgehört hat (vorher stand er lange auf „0 %“).
 - Fix: Die Start-Animation zeigte 1 Sekunde lang falsche Farben (Gold statt deines Designs).
 - Fix: Die Befehlsanzeige stürzte bei „Fließen“ ab.

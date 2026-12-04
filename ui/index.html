@@ -141,6 +141,7 @@
      <canvas id="fxCanvas" class="fxcanvas" aria-hidden="true"></canvas>
      <canvas id="markCanvas" class="markcanvas" hidden aria-label="Fläche für den Visualizer malen"></canvas>
      <svg id="markSvg" class="marksvg" aria-hidden="true"></svg>
+     <div class="lifelayer" id="lifeLayer"></div>
      <div class="sugbox" id="sugBox" hidden></div>
      <div class="dock-ghost" id="dockGhost" hidden aria-hidden="true"></div>
      <div class="dock-marks" id="dockMarks" hidden aria-hidden="true"></div>
@@ -225,11 +226,19 @@
      <small class="mhint" id="camHint"></small>
     </div>
     <div class="sliders two" id="camSliders"></div>
+    <button type="button" class="tg" id="camSmooth" role="switch" aria-checked="false" hidden><span><b>Extra weich</b><small>Gleitet auf Bruchteile von Pixeln – braucht mehr Rechenzeit</small></span><span class="switch" aria-checked="false"><i></i></span></button>
     <div class="field" id="camWhereBox"><span>Wo bewegt sich die Kamera?</span>
      <div class="seg" id="camWhere" role="group" aria-label="Wo wirkt die Kamera-Bewegung?">
       <button type="button" data-m="box">Ganzes Bild</button><button type="button" data-m="mask">Fläche</button><button type="button" data-m="line">Linie</button><button type="button" data-m="ring">Ring</button>
      </div>
      <small class="mhint" id="camWhereHint">Nur der markierte Bereich bewegt sich, der Rest bleibt ruhig. Markieren geht direkt im Vorschaubild oben (gleicher Bereich wie beim Effekt).</small>
+    </div>
+   </div>
+   <div class="cam-box" id="lifeBox">
+    <div class="field"><span>Leben im Bild <small>(Augen, Gesicht …)</small></span>
+     <small class="mhint">Setze Kästen auf Stellen im Vorschaubild – jede Stelle bekommt eine eigene, ganz leichte Bewegung (Atmen, Blick, Blinzeln …). Passt zu jeder Kamerafahrt, auch zur 3D-Fahrt. Am schönsten bei Gemälden und Illustrationen.</small>
+     <div class="life-list" id="lifeList"></div>
+     <button type="button" class="btn small" id="lifeAdd">＋ Stelle hinzufügen</button>
     </div>
    </div>
    <div class="cam-box">
