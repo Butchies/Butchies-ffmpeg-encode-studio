@@ -74,7 +74,7 @@ DEFAULTS = {
     'fx': 'none', 'fxColorMode': 'auto', 'fxColor': '#ffd27a', 'fxAmount': 50, 'fxSpeed': 50, 'fxSize': 50, 'fxAlpha': 85,
     'fxAngle': -20, 'fxBeat': True, 'fxSeed': 11,
     'cam': 'none', 'camAmount': 50, 'camSpeed': 40,
-    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50,
+    'look': 'none', 'lookAmount': 50, 'lookSpeed': 50, 'camMarked': False,
     # Wo der Effekt wirkt (gilt nur für dieses Video / Projekt, nicht für Vorlagen)
     'fxArea': 'full', 'fxMask': '', 'fxPath': [], 'fxClosed': False, 'fxThick': 8.0, 'fxFeather': 1.0,
     'fxX': 0.0, 'fxY': 0.0, 'fxW': 100.0, 'fxH': 100.0,
@@ -115,6 +115,7 @@ def clean(s, out):
         out['fx'] = 'none'
     if out['cam'] not in CAM_IDS:
         out['cam'] = 'none'
+    out['camMarked'] = bool(out.get('camMarked')) and out['cam'] != 'none' and out['fxArea'] != 'full'
     if out['look'] not in LOOK_IDS:
         out['look'] = 'none'
     if out['fxColorMode'] not in COLOR_MODES:
@@ -626,7 +627,10 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
     def add(name, kind):
         info['inputs'][kind] = '[%d:v]' % (first_index + len(files))
         files.append(name)
+    cm = bool(s.get('camMarked')) and s['fxArea'] != 'full'
     if workdir is None or np is None:
+        if cm:
+            add('cam-maske.png', 'cammask')
         if s['cam'] == 'depth':
             add('tiefe.png', 'depth')
         if fx in FLOW_FX:
@@ -662,6 +666,24 @@ def prepare(s, W, H, fps, dur, workdir, tag, still_png, first_index, masks, dept
         cv2.imencode('.png', to8(small))[1].tofile(str(p))
         add(str(p), 'depth')
         info['depth_size'] = (dw, dh)
+    if cm:                                                   # Kamera nur im markierten Bereich: Maske in voller Bildgröße
+        cx, cy, cw, ch = area(s, W, H)
+        mp = wd / ('cam-maske-%s.png' % tag)
+        if s['fxArea'] == 'mask':
+            src = masks.get(s['fxMask'])
+            if src and Path(src).is_file() and mark:
+                mark.mask_crop(src, W, H, cx, cy, cw, ch, mp, s['fxFeather'])
+                small = cv2.imdecode(np.fromfile(str(mp), np.uint8), cv2.IMREAD_GRAYSCALE)
+            else:
+                small = None
+        else:
+            small = path_band_mask(s, W, H, cx, cy, cw, ch)
+        if small is not None:
+            full = np.zeros((H, W), np.uint8)
+            sh, sw = small.shape[:2]
+            full[cy:cy + sh, cx:cx + sw] = small[:H - cy, :W - cx]
+            cv2.imencode('.png', full)[1].tofile(str(mp))
+            add(str(mp), 'cammask')
     if fx == 'none':
         return files, info
     ox, oy, bw, bh = area(s, W, H)
@@ -789,22 +811,51 @@ def _graph_core(s, W, H, fps, dur, info, chain, cmdfile=None):
             z = '(0.035+%.5f*(1-cos(2*PI*on/%.2f))/2)' % (0.04 * A, P * 2)
         persp = ('perspective=x0=W*{z}/2+{dx}:y0=H*{z}/2+{dy}:x1=W-W*{z}/2+{dx}:y1=H*{z}/2+{dy}:x2=W*{z}/2+{dx}:y2=H-H*{z}/2+{dy}:'
                  'x3=W-W*{z}/2+{dx}:y3=H-H*{z}/2+{dy}:interpolation=linear:eval=frame').format(z=z, dx=dx, dy=dy)
+        cmask = 'cammask' in inp
+        if cmask:
+            keep, mv = lab('o'), lab('v')
+            parts.append('%s,split=2%s%s' % (chain, keep, mv))
+            chain = '%snull' % mv
         if cam == 'depth' and 'depth' in inp:
-            A = (0.005 + s['camAmount'] / 100 * 0.022) * W          # größte Verschiebung (nah) in Pixeln
-            K = min(A, 120) / 127.0
-            ph = '2*PI*T/%.3f' % (P / fps)
-            dw, dh = info.get('depth_size', (384, 216))
-            a, b, mx, my, base, out = lab(), lab(), lab('m'), lab('m'), lab(), lab()
-            parts.append('%s,split=2%s%s' % (still(inp['depth'], 'gray'), a, b))
-            for src, dst, fn, k in ((a, mx, 'sin', K), (b, my, 'cos', K * 0.35)):
-                e = "128+(lum(X,Y)-128)*%.5f*%s(%s)" % (k, fn, ph)
-                parts.append("%sgeq=lum='%s',scale=%d:%d:flags=bicubic,format=gbrp%s" % (src, esc(e), W, H, dst))
-            parts.append('%s,format=gbrp%s' % (chain, base))
-            parts.append('%s%s%sdisplace=edge=smear,%s,format=yuv420p%s' % (base, mx, my, persp, out))
-            chain = '%snull' % out
-            _ = (dw, dh)
+            # Tiefenebenen statt „displace“: displace verschiebt nur in ganzen Pixeln (ruckelt bei langsamer Fahrt),
+            # „perspective“ rechnet auf Teilpixel genau -> jede Ebene gleitet sanft, die Ebenen werden nach Tiefe gemischt.
+            Amax = min((0.005 + s['camAmount'] / 100 * 0.022) * W, 120.0)      # größte Verschiebung (nah) in Pixeln
+            NL = 5
+            zb = max(0.035, 2.2 * Amax / W)                                      # Randreserve, damit keine schwarzen Ränder erscheinen
+            zz = '(%.5f+%.5f*(1-cos(2*PI*on/%.2f))/2)' % (zb, 0.04 * A, P * 2)
+
+            def warp(c):                                                         # c = Tiefe der Ebene 0..1 (1 = nah)
+                amp = Amax * (c * 2 - 1)
+                dxx = '(%.3f*sin(2*PI*on/%.2f))' % (amp, P)
+                dyy = '(%.3f*cos(2*PI*on/%.2f))' % (amp * 0.35, P)
+                return ('perspective=x0=W*{z}/2+{dx}:y0=H*{z}/2+{dy}:x1=W-W*{z}/2+{dx}:y1=H*{z}/2+{dy}:x2=W*{z}/2+{dx}:y2=H-H*{z}/2+{dy}:'
+                        'x3=W-W*{z}/2+{dx}:y3=H-H*{z}/2+{dy}:interpolation=linear:eval=frame').format(z=zz, dx=dxx, dy=dyy)
+            cp = [lab('c') for _ in range(NL)]
+            parts.append('%s,split=%d%s' % (chain, NL, ''.join(cp)))
+            dm = [lab('d') for _ in range(NL - 1)]
+            parts.append('%s,split=%d%s' % (still(inp['depth'], 'gray'), NL - 1, ''.join(dm)))
+            soft = 255.0 / NL * 1.3
+            cur = lab('r')
+            parts.append('%s%s,format=gbrp%s' % (cp[0], warp(0.5 / NL), cur))
+            for i in range(1, NL):
+                wp, mk, nx = lab('w'), lab('k'), lab('r')
+                parts.append('%s%s,format=gbrp%s' % (cp[i], warp((i + 0.5) / NL), wp))
+                t = 255.0 * i / NL
+                parts.append("%sscale=%d:%d:flags=bicubic,lut=y='clip((val-%.1f)*%.4f\\,0\\,255)'%s" % (dm[i - 1], W, H, t - soft / 2, 255.0 / soft, mk))
+                parts.append('%s%s%smaskedmerge%s' % (cur, wp, mk, nx))
+                cur = nx
+            parts.append('%sformat=yuv420p[%sx]' % (cur, 'dp'))
+            chain = '[dpx]null'
+            _ = info.get('depth_size')
         else:
             chain = '%s,%s' % (chain, persp)
+        if cmask:                                   # bewegtes Bild nur dort zeigen, wo markiert ist
+            k2, v2, mk, out = lab('k'), lab('w'), lab('m'), lab()
+            parts.append('%sformat=gbrp%s' % (keep, k2))
+            parts.append('%s,format=gbrp%s' % (chain, v2))
+            parts.append('%s%s' % (still(inp['cammask'], 'gray'), mk))
+            parts.append('%s%s%smaskedmerge,format=yuv420p%s' % (k2, v2, mk, out))
+            chain = '%snull' % out
     fx = s['fx']
     if fx == 'none':
         return parts, chain
@@ -843,13 +894,18 @@ def _graph_core(s, W, H, fps, dur, info, chain, cmdfile=None):
         parts.append('%s%s%sremap=fill=black,format=gray%s' % (raw, xm, ym, G))
     else:
         ops = info['ops']
+        K = max(1, min(4, int(round(math.sqrt(16e6 / max(bw * bh, 1))))))      # Oversampling für ruckelfreie Bewegung
         ls = [lab() for _ in ops]
         parts.append('%s,split=%d%s' % (still(inp['field'], 'gray'), len(ops), ''.join(ls)) if len(ops) > 1 else
                      '%s%s' % (still(inp['field'], 'gray'), ls[0]))
         cur = None
         for i, (op, hs, vs) in enumerate(ops):
             m = lab()
-            sc = ',scroll=horizontal=%.6f:vertical=%.6f' % (hs, vs) if (hs or vs) else ''
+            if hs or vs:      # scroll bewegt nur in ganzen Pixeln -> größer rechnen, dann zurückskalieren (sanfte Bewegung)
+                sc = (',scale=%d:%d:flags=bilinear,scroll=horizontal=%.6f:vertical=%.6f,scale=%d:%d:flags=area' % (bw * K, bh * K, hs, vs, bw, bh)
+                      if K > 1 else ',scroll=horizontal=%.6f:vertical=%.6f' % (hs, vs))
+            else:
+                sc = ''
             parts.append('%scrop=%d:%d:0:%d%s%s' % (ls[i], bw, bh, i * bh, sc, m))
             if cur is None:
                 cur = m

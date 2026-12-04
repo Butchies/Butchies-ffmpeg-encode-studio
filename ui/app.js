@@ -630,7 +630,7 @@ const P = k => (MK.target === 'viz' ? 'viz' : MK.target) + k;      // vizX / fxX
 const M = new Proxy({}, { get: (_, k) => S.settings[P(k)], set: (_, k, v) => { S.settings[P(k)] = v; return true } });
 function shp(t = MK.target) { const s = S.settings; if (t !== 'viz') return s[t + 'Area'] === 'full' ? 'box' : s[t + 'Area']; return s.vizShape }
 function setShp(v) { if (MK.target !== 'viz') S.settings[MK.target + 'Area'] = v === 'box' ? 'full' : v; else { S.settings.vizShape = v; if (v !== 'box') S.settings.vizDock = '' } }
-const fxOn = () => S.settings.fx && S.settings.fx !== 'none';
+const fxOn = () => (S.settings.fx && S.settings.fx !== 'none') || !!S.settings.camMarked;
 const aiOn = () => !!S.settings.ai;
 function markOn() { return MK.target === 'fx' ? fxOn() : MK.target === 'ai' ? aiOn() : S.settings.viz }
 function markTargets() { const s = S.settings; return ['viz', 'fx', 'ai'].filter(t => t === 'viz' ? s.viz : t === 'fx' ? fxOn() : aiOn()) }
@@ -1085,7 +1085,9 @@ function renderFx() {
   $$('#camSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.cam)));
   const cd = info.cams.find(c => c.id === s.cam) || info.cams[0];
   $('#camHint').textContent = cd.desc + (s.cam === 'depth' ? (info.depth ? ' Die Tiefe erkennt eine KI auf deinem PC.' : ' (KI-Modell fehlt – es wird eine einfache Tiefenschätzung benutzt.)') + ' Braucht beim Umwandeln deutlich mehr Zeit.' : '');
-  $('#camSliders').hidden = s.cam === 'none';
+  $('#camSliders').hidden = s.cam === 'none'; $('#camWhereBox').hidden = s.cam === 'none';
+  const cwm = !s.camMarked ? 'box' : wm !== 'box' ? wm : (window.CAMW || 'mask');
+  $$('#camWhere button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === cwm)));
   fxSliders($('#camSliders'), CAM_SLIDERS);
   const ls = $('#lookSeg'); if (!ls.childElementCount) (info.looks || []).forEach(l => ls.append(el('button', { type: 'button', 'data-v': l.id, title: l.desc, onclick: () => set('look', l.id) }, l.short)));
   $$('#lookSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.look)));
@@ -1114,6 +1116,11 @@ function setFx(id) {
 $$('#fxWhere button').forEach(b => b.onclick = () => {
   if (S.settings.fx === 'none') { toast('Zuerst einen Effekt auswählen'); return }
   MK.target = 'fx'; pickMode(b.dataset.m);
+  $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+$$('#camWhere button').forEach(b => b.onclick = () => {
+  if (b.dataset.m === 'box') { set('camMarked', false); return }
+  window.CAMW = b.dataset.m; S.settings.camMarked = true; MK.target = 'fx'; pickMode(b.dataset.m); set('camMarked', true);
   $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $('#fxColor').oninput = e => { S.settings.fxColor = e.target.value; FXS.key = ''; saveSettings(); refreshCommand(); renderFx() };
