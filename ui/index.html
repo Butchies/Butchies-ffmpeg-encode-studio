@@ -8,6 +8,17 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="gold" data-skin="lounge">
+<script>
+/* Design sofort setzen (vor dem ersten Bild), sonst blitzt die Start-Animation 1 s in Gold */
+(function () {
+  var SK = { neon: 'club', ocean: 'wellen', sunset: 'magazin', emerald: 'studio', gold: 'lounge', mono: 'index', light: 'tag', bluewhite: 'klar' };
+  try {
+    var t = localStorage.getItem('fes-theme');
+    if (t && SK[t]) { document.body.dataset.theme = t; document.body.dataset.skin = SK[t]; }
+    else { document.body.classList.add('theme-wait'); setTimeout(function () { document.body.classList.remove('theme-wait'); }, 1500); }
+  } catch (e) {}
+})();
+</script>
 
 <!-- Start-Animation (wie das Willkommen der Butchies-Webseite) -->
 <div class="splash" id="splash" aria-hidden="true">

@@ -2162,7 +2162,7 @@ applyTheme(S.theme);
   try {
     const info = await api('/api/info'); S.info = info;
     if (info.intro === false) { clearTimeout(splashTimer); const sp = $('#splash'); if (sp) sp.remove() }
-    applyTheme(info.theme);
+    applyTheme(info.theme); document.body.classList.remove('theme-wait');
     fillTransitions(info.transitions || []);
     S.settings = info.settings; S.outdir = info.outdir; showDir();
     S.presets = info.presets || []; renderPresets();
