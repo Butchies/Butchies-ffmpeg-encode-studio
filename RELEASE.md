@@ -16,6 +16,7 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - **Neuer Bereich „Look“ (ganzes Bild):** Takt-Puls, Blitz im Takt, Glitch, Lichtlecks, Vignette atmet, Film-Körnung, Retro-VHS, Farbspiel. Die Takt-Looks folgen dem erkannten Takt des Songs.
 - **6 neue Kamera-Bewegungen:** Zoom heraus, Schwenk hoch/runter, Sanftes Kreisen, Handkamera, Takt-Zoom, Sanft gemischt.
 - Der Updater schaut jetzt alle 15 Minuten nach und meldet sofort, sobald eine neue Version da ist (vorher nur beim Start und dann alle 6 Stunden). „Später“ merkt sich die Version.
+- Fix: Der Modell-Download der Untertitel-KI zeigt jetzt MB und Tempo, versucht es bei Abbruch bis zu 6-mal und macht dort weiter, wo er aufgehört hat (vorher stand er lange auf „0 %“).
 - Fix: Die Start-Animation zeigte 1 Sekunde lang falsche Farben (Gold statt deines Designs).
 - Fix: Die Befehlsanzeige stürzte bei „Fließen“ ab.
 

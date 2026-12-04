@@ -2436,8 +2436,8 @@ async function sbStatus() {
   const t = s.turbo, d = t.download || {};
   if (t.ok) box.append(el('div', { class: 'sb-mrow' }, el('span', {}, '✓ Genaues Modell bereit (' + t.name + ')')));
   else if (d.state === 'running') {
-    box.append(el('div', { class: 'hl-bar' }, el('i', { style: `width:${d.percent}%` })), el('small', {}, `Genaues Modell wird geladen … ${d.percent} %`));
-    setTimeout(sbStatus, 1500);
+    box.append(el('div', { class: 'hl-bar' }, el('i', { style: `width:${d.percent}%` })), el('small', {}, d.phase || `Genaues Modell wird geladen … ${String(d.percent).replace('.', ',')} % · ${d.mb} von ${d.total_mb} MB` + (d.speed ? ` · ${String(d.speed).replace('.', ',')} MB/s` : '')));
+    setTimeout(sbStatus, 1000);
   } else box.append(el('div', { class: 'sb-mrow' }, el('span', {}, s.base ? 'Schnelles Modell aktiv (etwas ungenauer).' : 'Es ist noch kein Modell geladen.'),
     el('button', { type: 'button', class: 'btn small', onclick: sbDownload }, `⬇ Genaueres Modell laden (≈ ${(t.mb / 1000).toFixed(1).replace('.', ',')} GB, einmalig)`)));
   if (t.ok === false && d.error) box.append(el('small', { style: 'color:var(--bad)' }, d.error));
