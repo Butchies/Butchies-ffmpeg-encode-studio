@@ -500,11 +500,25 @@ function showMarks(on) {
 }
 
 /* Vorschau mit Ton (echter FFmpeg-Clip) */
+let PREVLEN = +localStorage.getItem('fes-prevlen') === 15 ? 15 : 6;
+function prevLenUi() {
+  ['#vizPreviewBtn', '#vizPreviewBtn2', '#fxPreviewBtn'].forEach(id => {
+    const b = $(id); if (!b) return;
+    const t = [...b.childNodes].reverse().find(n => n.nodeType === 3);
+    if (t) t.textContent = id === '#vizPreviewBtn2' ? '▶ Vorschau mit Ton' + (PREVLEN === 15 ? ' (15 s)' : '') : 'Vorschau mit Ton (' + PREVLEN + ' s)';
+    if (!b.nextElementSibling || !b.nextElementSibling.classList.contains('prevlen')) {
+      const g = el('span', { class: 'seg prevlen', role: 'group', 'aria-label': 'Länge der Vorschau' },
+        ...[6, 15].map(n => el('button', { type: 'button', 'data-n': n, title: 'Vorschau ' + n + ' Sekunden', onclick: () => { PREVLEN = n; try { localStorage.setItem('fes-prevlen', n) } catch (_) {} prevLenUi() } }, n + ' s')));
+      b.after(g);
+    }
+    b.nextElementSibling.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.n === PREVLEN)));
+  });
+}
 async function previewViz() {
   if (!S.audio || !S.image) { toast('Für die Vorschau zuerst Song und Bild hineinziehen'); return }
   const my = ++clipSeq; $('#stillBusy').hidden = false; toast('Vorschau wird gerendert …');
   try {
-    const d = await api('/api/viz-preview', { settings: S.settings, audio: S.audio.token, image: S.image.token });
+    const d = await api('/api/viz-preview', { settings: S.settings, audio: S.audio.token, image: S.image.token, seconds: PREVLEN });
     if (my !== clipSeq) return;
     if ($('#vizDlg').open) $('#vizDlg').close();
     aud.pause();
@@ -514,7 +528,7 @@ async function previewViz() {
   } catch (e) { toast(e.message, true) }
   finally { if (my === clipSeq) $('#stillBusy').hidden = true }
 }
-$('#vizPreviewBtn').onclick = previewViz;
+$('#vizPreviewBtn').onclick = previewViz; prevLenUi();
 $('#vizPreviewBtn2').onclick = previewViz;
 
 /* echte Frequenzen beim Anhören */

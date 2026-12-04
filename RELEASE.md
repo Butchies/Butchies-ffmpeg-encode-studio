@@ -12,6 +12,7 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 
 **Neu in 1.14.0 – Leben im Bild**
 - **Leben im Bild:** Du setzt Kästen auf Stellen im Vorschaubild (Augen, Gesicht, Körper …). Jede Stelle bekommt ihre eigene ganz leichte Bewegung: Atmen, Blick wandert, Blinzeln, Kopf wiegen oder Schweben, mit eigener Stärke und eigenem Tempo. Bis zu 8 Stellen, die Bewegung wirkt zusammen mit jeder Kamerafahrt (auch der 3D-Fahrt). Am schönsten bei Gemälden und Illustrationen.
+- **Vorschau mit Ton wahlweise 6 oder 15 Sekunden** (Schalter neben dem Vorschau-Knopf, wird gemerkt).
 - Die weiche 3D-Kamerafahrt ist jetzt ein Zusatzschalter „Extra weich“ (standardmäßig aus). Ohne Schalter läuft die bisherige 3D-Fahrt.
 
 **Neu in 1.13.0 – Mehr Effekte**
