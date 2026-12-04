@@ -2374,3 +2374,186 @@ async function renderAiHw() {
     el('a', { onclick: () => openSettings('hw') }, 'ändern'));
 }
 setTimeout(renderAiHw, 3000);
+
+/* ---------- Untertitel-KI (1.12.0): Songtext + Zeiten -> .srt für YouTube ---------- */
+const SB = { blocks: [{ code: 'en', text: '' }, { code: 'de', text: '' }], res: null, rows: [], langs: [], primary: '', job: null, timer: null, status: null, vocal: true, dur: 0 };
+const SB_LANGS = [['en', '🇬🇧 Englisch'], ['de', '🇩🇪 Deutsch'], ['es', '🇪🇸 Spanisch'], ['fr', '🇫🇷 Französisch'], ['it', '🇮🇹 Italienisch'], ['pt', '🇵🇹 Portugiesisch'], ['nl', '🇳🇱 Niederländisch'], ['pl', '🇵🇱 Polnisch'], ['tr', '🇹🇷 Türkisch'], ['ru', '🇷🇺 Russisch'], ['ja', '🇯🇵 Japanisch'], ['ko', '🇰🇷 Koreanisch'], ['xx', 'Sonstige']];
+const SB_STEPS = [['Gesang betonen', 'Filter'], ['Gesang hören', 'Whisper'], ['Text wortgenau ausrichten', 'Abgleich'], ['Unsichere Zeilen nachschärfen', 'Whisper'], ['Prüfen', 'automatisch'], ['Dateien für YouTube schreiben', '.srt je Sprache']];
+const SB_FLAGS = { anders: '⚠ Wort anders', einschub: '⚠ Einschub', zusatz: '⚠ Nicht im Text', fehlt: '⚠ Nicht gesungen', lang: '⚠ Zu lang', zeilen: '⚠ Zuordnung prüfen' };
+const sbName = c => (SB_LANGS.find(l => l[0] === c) || [c, c.toUpperCase()])[1];
+const sbT = t => { if (t == null) return ''; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).replace('.', ',').padStart(5, '0')}` };
+const sbLines = t => (t || '').split('\n').filter(x => x.trim()).length;
+
+function sbRenderTexts() {
+  const box = $('#sbTexts'); box.textContent = '';
+  SB.blocks.forEach((b, i) => {
+    const sel = el('select', { 'aria-label': 'Sprache' }, SB_LANGS.map(l => el('option', { value: l[0], selected: l[0] === b.code }, l[1])));
+    const cnt = el('span', { class: 'cnt' }, sbLines(b.text) + ' Zeilen');
+    const ta = el('textarea', { class: 'sb-ta', spellcheck: 'false', placeholder: i === 0 ? 'Songtext, eine Zeile pro Gesangszeile …' : 'Übersetzung, gleiche Zeilenzahl …' });
+    ta.value = b.text;
+    ta.oninput = () => { b.text = ta.value; cnt.textContent = sbLines(ta.value) + ' Zeilen' };
+    sel.onchange = () => { b.code = sel.value };
+    const rm = SB.blocks.length > 1 ? el('button', { type: 'button', title: 'Diese Sprache entfernen', onclick: () => { SB.blocks.splice(i, 1); sbRenderTexts() } }, '✕') : null;
+    box.append(el('div', {}, el('div', { class: 'sb-tx-head' }, sel, cnt, rm), ta));
+  });
+}
+function sbRenderSteps(step, done) {
+  const box = $('#sbSteps'); box.textContent = '';
+  SB_STEPS.forEach((s, i) => {
+    const st = done || i < step ? 'done' : i === step ? 'run' : '';
+    box.append(el('div', { class: 'sb-step ' + st }, el('span', { class: 'ic' }, st === 'done' ? '✓' : st === 'run' ? '◐' : '○'), s[0], el('small', {}, s[1])));
+  });
+}
+async function sbStatus() {
+  try { SB.status = await api('/api/subs/status') } catch (_) { return }
+  const s = SB.status, box = $('#sbModel'); box.textContent = '';
+  if (!s.lib) { box.append(el('span', {}, 'Die Erkennung ist in diesem Programm nicht enthalten.')); return }
+  const t = s.turbo, d = t.download || {};
+  if (t.ok) box.append(el('div', { class: 'sb-mrow' }, el('span', {}, '✓ Genaues Modell bereit (' + t.name + ')')));
+  else if (d.state === 'running') {
+    box.append(el('div', { class: 'hl-bar' }, el('i', { style: `width:${d.percent}%` })), el('small', {}, `Genaues Modell wird geladen … ${d.percent} %`));
+    setTimeout(sbStatus, 1500);
+  } else box.append(el('div', { class: 'sb-mrow' }, el('span', {}, s.base ? 'Schnelles Modell aktiv (etwas ungenauer).' : 'Es ist noch kein Modell geladen.'),
+    el('button', { type: 'button', class: 'btn small', onclick: sbDownload }, `⬇ Genaueres Modell laden (≈ ${(t.mb / 1000).toFixed(1).replace('.', ',')} GB, einmalig)`)));
+  if (t.ok === false && d.error) box.append(el('small', { style: 'color:var(--bad)' }, d.error));
+}
+async function sbDownload() { try { await api('/api/subs/download', {}); sbStatus() } catch (e) { toast(e.message, true) } }
+
+function openSub() {
+  $('#subDlg').showModal(); sbRenderTexts(); sbStatus();
+  if (!SB.job && !SB.res) { sbRenderSteps(-1, false); $('#sbPh').hidden = false; $('#sbPh small').textContent = S.audio ? 'Song: ' + S.audio.name : 'Zuerst einen Song hineinziehen.' }
+}
+$('#subBtn').onclick = openSub;
+$('#sbAddLang').onclick = () => { const used = SB.blocks.map(b => b.code); SB.blocks.push({ code: (SB_LANGS.find(l => !used.includes(l[0])) || ['xx'])[0], text: '' }); sbRenderTexts() };
+$('#sbPaste').onclick = async () => {
+  try {
+    const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('Die Zwischenablage ist leer.', true);
+    const b = SB.blocks.find(x => !x.text.trim()) || SB.blocks[0]; b.text = t; sbRenderTexts();
+  } catch (_) { toast('Zugriff auf die Zwischenablage nicht erlaubt – bitte mit Strg + V einfügen.', true) }
+};
+$('#sbVocal').onclick = () => { SB.vocal = !SB.vocal; $('#sbVocal').setAttribute('aria-checked', SB.vocal); $('#sbVocal .switch').setAttribute('aria-checked', SB.vocal) };
+
+$('#sbGo').onclick = async () => {
+  if (!S.audio) return toast('Zuerst einen Song hineinziehen.', true);
+  if (SB.job) return;
+  const texts = {}, codes = new Set();
+  for (const b of SB.blocks) {
+    if (!b.text.trim()) continue;
+    if (codes.has(b.code)) return toast('Zwei Texte haben dieselbe Sprache – bitte eine Sprache ändern.', true);
+    codes.add(b.code); texts[b.code] = b.text;
+  }
+  $('#sbPh').hidden = true; $('#sbRes').hidden = true; $('#sbOut').hidden = true; SB.res = null;
+  try {
+    const d = await api('/api/subs/start', { audio: S.audio.token, texts, vocal: SB.vocal, model: 'auto' });
+    SB.job = d.id; $('#sbGo').disabled = true; sbPoll();
+  } catch (e) { toast(e.message, true); $('#sbPh').hidden = false }
+};
+async function sbPoll() {
+  try {
+    const j = await api('/api/subs/' + SB.job);
+    $('#sbBar').style.width = j.percent + '%'; $('#sbPct').textContent = j.percent + ' %';
+    $('#sbPhase').textContent = (j.phase || '') + ' ' + j.percent + ' %'; sbRenderSteps(j.step, j.state === 'fertig');
+    if (j.state === 'fehler') { SB.job = null; $('#sbGo').disabled = false; $('#sbPhase').textContent = j.error; return toast(j.error, true) }
+    if (j.state === 'fertig') { SB.job = null; $('#sbGo').disabled = false; $('#sbPhase').textContent = 'Fertig'; return sbShow(j.result) }
+  } catch (e) { SB.job = null; $('#sbGo').disabled = false; return toast(e.message, true) }
+  SB.timer = setTimeout(sbPoll, 700);
+}
+
+function sbShow(res) {
+  SB.res = res; SB.primary = res.primary; SB.dur = res.duration || audioDur();
+  SB.langs = [res.primary, ...Object.keys(res.texts).filter(c => c !== res.primary)];
+  SB.rows = res.lines.map((l, i) => ({
+    start: l.start, end: l.end, include: l.include !== false && l.start != null, flag: l.flag || '', sung: l.sung || '', kind: l.kind,
+    texts: Object.fromEntries(SB.langs.map(c => [c, (res.texts[c] || [])[i] || '']))
+  }));
+  $('#sbRes').hidden = false; $('#sbOut').hidden = false; sbRenderTable(); sbFiles(res.files);
+  const n = SB.rows.filter(r => r.flag).length;
+  toast(n ? `✓ Fertig – bitte ${n} gelbe Zeile${n === 1 ? '' : 'n'} prüfen` : '✓ Untertitel fertig');
+}
+function sbFiles(files) {
+  const box = $('#sbFiles'); box.textContent = '';
+  for (const f of files || []) box.append(el('div', { class: 'sb-file' }, el('b', {}, '✓'), f.split(/[\\/]/).pop()));
+}
+function sbRenderTable() {
+  const P = SB.primary, others = SB.langs.slice(1);
+  const head = $('#sbHead'); head.textContent = '';
+  head.append(el('tr', {}, el('th', {}, '#'), el('th', {}, 'Start / Ende'), el('th', {}, sbName(P)), others.map(c => el('th', {}, sbName(c))), el('th', {}, 'Status')));
+  const body = $('#sbBody'); body.textContent = '';
+  SB.rows.forEach((r, i) => {
+    const timeIn = key => {
+      const inp = el('input', { type: 'text', class: 't', value: sbT(r[key]), spellcheck: 'false', 'aria-label': key === 'start' ? 'Start' : 'Ende' });
+      const set = v => { if (v != null && !isNaN(v) && v >= 0) { r[key] = Math.round(v * 100) / 100; inp.value = sbT(r[key]); sbTimeline() } else inp.value = sbT(r[key]) };
+      inp.onchange = () => set(toSec(inp.value));
+      inp.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); set((r[key] || 0) + (e.key === 'ArrowUp' ? 0.1 : -0.1)) } };
+      return inp;
+    };
+    const txtIn = c => { const inp = el('input', { type: 'text', value: r.texts[c] || '', spellcheck: 'false' }); inp.oninput = () => { r.texts[c] = inp.value }; return inp };
+    const main = el('td', {}, txtIn(P));
+    if (r.flag && (r.sung || r.kind === 'extra')) {
+      const said = el('span', { class: 'sb-said' });
+      const done = () => { r.flag = ''; sbRenderTable() };
+      if (r.kind === 'extra') said.append('Nur im Gesang: ', el('b', {}, '„' + r.sung + '“ '), el('a', { onclick: () => { r.include = true; done() } }, 'als eigene Zeile'), el('a', { onclick: () => { r.include = false; done() } }, 'weglassen'));
+      else said.append('Gesungen: ', el('b', {}, '„' + r.sung + '“'), el('a', { onclick: done }, 'Mein Text behalten'), el('a', { onclick: () => { r.texts[P] = r.sung.replace(/[,.!?;:]+(\s|$)/g, '$1').trim(); done() } }, 'Gesungenes übernehmen'));
+      main.append(said);
+    }
+    const badge = r.flag ? el('span', { class: 'sb-flag' }, SB_FLAGS[r.flag] || '⚠ prüfen') : r.start == null ? el('span', { class: 'sb-flag' }, SB_FLAGS.fehlt) : el('span', { class: 'sb-ok' }, 'sicher');
+    const chk = el('input', { type: 'checkbox', title: 'Zeile in die Untertitel aufnehmen', 'aria-label': 'Aufnehmen' }); chk.checked = r.include;
+    chk.onchange = () => { r.include = chk.checked; sbTimeline(); body.children[i].classList.toggle('off', !r.include) };
+    body.append(el('tr', { class: (r.flag ? 'warn ' : '') + (r.include ? '' : 'off'), 'data-i': i },
+      el('td', { class: 'c1' }, el('b', {}, i + 1), chk), el('td', { class: 'c2' }, timeIn('start'), timeIn('end')), main, others.map(c => el('td', {}, txtIn(c))),
+      el('td', { class: 'c3' }, badge, el('div', { class: 'acts' },
+        el('button', { type: 'button', title: 'Zeile abspielen', onclick: () => sbPlayRow(i) }, '▶'),
+        el('button', { type: 'button', title: 'Zeile in der Mitte teilen', onclick: () => sbSplit(i) }, '✂'),
+        el('button', { type: 'button', title: 'Mit der nächsten Zeile verbinden', onclick: () => sbMerge(i) }, '⛓')))));
+  });
+  sbTimeline();
+  const n = SB.rows.filter(r => r.flag).length;
+  $('#sbWarn').textContent = n ? `${n} Zeile${n === 1 ? '' : 'n'} unsicher` : 'alles sicher';
+  const note = $('#sbNote'); note.hidden = !(SB.res && SB.res.note); note.textContent = (SB.res && SB.res.note) || '';
+}
+function sbTimeline() {
+  const tl = $('#sbTl'); tl.querySelectorAll('.sb-seg').forEach(x => x.remove());
+  const d = SB.dur || 1;
+  SB.rows.forEach((r, i) => {
+    if (r.start == null) return;
+    tl.append(el('i', { class: 'sb-seg' + (r.flag ? ' w' : '') + (r.include ? '' : ' off'), style: `left:${r.start / d * 100}%;width:${Math.max(0.4, (r.end - r.start) / d * 100)}%`, title: r.texts[SB.primary] || '', onclick: () => sbPlayRow(i) }));
+  });
+}
+function sbPlayRow(i) {
+  const r = SB.rows[i]; if (!r || r.start == null || !S.audio) return;
+  aud.currentTime = Math.max(0, r.start - 0.05); HL.stopAt = r.end + 0.1; aud.play().catch(() => {});
+}
+function sbCut(text, ratio) {
+  const w = (text || '').trim().split(/\s+/).filter(Boolean); if (w.length < 2) return [text || '', ''];
+  const k = Math.min(w.length - 1, Math.max(1, Math.round(w.length * ratio)));
+  return [w.slice(0, k).join(' '), w.slice(k).join(' ')];
+}
+function sbSplit(i) {
+  const r = SB.rows[i]; if (!r || r.start == null) return;
+  const mid = Math.round((r.start + r.end) / 2 * 100) / 100, a = { ...r, texts: {} }, b = { ...r, texts: {}, flag: '', sung: '' };
+  for (const c of SB.langs) { const [x, y] = sbCut(r.texts[c], 0.5); a.texts[c] = x; b.texts[c] = y }
+  a.end = mid; b.start = mid; SB.rows.splice(i, 1, a, b); sbRenderTable();
+}
+function sbMerge(i) {
+  const r = SB.rows[i], n = SB.rows[i + 1]; if (!r || !n) return toast('Das ist die letzte Zeile.', true);
+  const m = { ...r, end: n.end != null ? n.end : r.end, flag: r.flag || n.flag, texts: {} };
+  for (const c of SB.langs) m.texts[c] = [r.texts[c], n.texts[c]].filter(Boolean).join(' ');
+  SB.rows.splice(i, 2, m); sbRenderTable();
+}
+$('#sbSave').onclick = async () => {
+  if (!S.audio || !SB.rows.length) return;
+  try {
+    const d = await api('/api/subs/save', { audio: S.audio.token, lines: SB.rows.map(r => ({ start: r.start, end: r.end, include: r.include, texts: r.texts })) });
+    sbFiles(d.files); toast(d.learned && d.learned.length ? `✓ Gespeichert · 🧠 Gelernt: ${d.learned.slice(0, 5).join(', ')}` : '✓ Untertitel-Dateien geschrieben');
+  } catch (e) { toast(e.message, true) }
+};
+$('#sbOpen').onclick = () => api('/api/subs/open', {}).catch(e => toast(e.message, true));
+setTimeout(() => {                                            // Wiedergabe: aktuelle Zeile hervorheben
+  aud.addEventListener('timeupdate', () => {
+    if (!$('#subDlg').open || !SB.rows.length) return;
+    const t = aud.currentTime; $('#sbPlay').style.left = (t / (SB.dur || 1) * 100) + '%';
+    const i = SB.rows.findIndex(r => r.start != null && t >= r.start && t <= r.end);
+    $$('#sbBody tr.cur').forEach(x => x.classList.remove('cur'));
+    if (i >= 0) $('#sbBody').children[i].classList.add('cur');
+  });
+}, 0);

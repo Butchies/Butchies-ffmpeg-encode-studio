@@ -1,4 +1,4 @@
-**ffmpeg_encode Studio 1.11.0** – MP3 + Bild → fertiges YouTube-Video (4K, 1440p, 1080p, Shorts 9:16, Shorts 4K).
+**ffmpeg_encode Studio 1.12.0** – MP3 + Bild → fertiges YouTube-Video (4K, 1440p, 1080p, Shorts 9:16, Shorts 4K).
 
 **Installieren:** `ffmpeg_encode_Studio-Setup.exe` herunterladen und starten. Es werden keine Administratorrechte gebraucht.
 FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingerichtet.
@@ -9,6 +9,14 @@ FFmpeg mit allen Codecs ist dabei, WebView2 wird bei Bedarf automatisch eingeric
 - Audio-Visualizer (Wellenform/Spektrum) in Design- oder eigener Farbe
 - Grafikkarte automatisch (NVIDIA NVENC, Intel Quick Sync, AMD AMF), sonst CPU – mit automatischem Rückfall
 - Fortschritt in Prozent, Warteschlange, 7 Designs und Start-/Abschieds-Animation der Butchies-Webseite
+
+**Neu in 1.12.0 – Untertitel für YouTube (KI)**
+- **Neuer Knopf „Untertitel“** oben: Songtext einfügen (Original + Übersetzung, z. B. Englisch und Deutsch) – das Studio erstellt automatisch die genau getimten **.srt-Dateien** für YouTube, eine pro Sprache
+- **Mehrere Durchläufe, alles von allein:** Gesang betonen → Gesang hören (Whisper mit Wortzeiten) → deinen Text wortgenau auf den Gesang legen → unsichere Zeilen einzeln nachschärfen → prüfen (zu kurz, zu lang, Überschneidung) → Dateien schreiben, mit Fortschritt in Prozent
+- **Wenn Suno den Text abwandelt:** Wiederholungen (Refrain öfter gesungen) werden erkannt und bekommen die passende Übersetzung, geänderte Wörter und Einschübe („oh oh“) werden gelb markiert – mit „Gesungen: …“ zur Auswahl
+- **Prüfen und bearbeiten:** Tabelle mit Start, Ende, Original und Übersetzung; Zeilen abspielen, teilen, verbinden, abwählen; Zeiten mit ↑ ↓ in 0,1-Sekunden-Schritten; deine Korrekturen lernt das Studio (wie bei „Text korrigieren“)
+- **Genaueres Modell auf Wunsch:** Whisper large-v3-turbo (ca. 1,6 GB, einmalig laden); ohne Download arbeitet das Studio mit dem schnellen Modell, das schon im Installer liegt
+- Dateien landen in `Videos\ffmpeg_encode Studio\Untertitel`
 
 **Neu in 1.11.0 – stabiler, schneller, aufgeräumt**
 - **Arbeitsspeicher-Prüfung vor der KI:** ist zu wenig frei, kommt vorher ein Hinweis mit „Aufräumen & starten“ (gibt eigenen Speicher frei, zeigt die größten anderen Programme – beenden nur per Klick). Stürzt die KI trotzdem ab, kommt eine klare Meldung statt Stille

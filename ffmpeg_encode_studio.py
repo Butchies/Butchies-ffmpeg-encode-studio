@@ -12,6 +12,7 @@ import viz
 import fx
 import highlight
 import lyrics
+import subs
 import learn
 import aivideo
 import upscale
@@ -24,7 +25,7 @@ except Exception:  # noqa: BLE001
 
 APP_NAME = 'ffmpeg_encode Studio'
 APP_DIRNAME = 'ffmpeg_encode Studio'      # Ordnername für Einstellungen/Videos bleibt (deine Daten bleiben erhalten)
-VERSION = '1.11.0'
+VERSION = '1.12.0'
 WEBSITE = 'https://butchies-groove.duckdns.org'
 FROZEN = getattr(sys, 'frozen', False)
 BASE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
@@ -48,6 +49,8 @@ GPU = []           # erkannte Grafikkarten [{name, vram, vendor}]
 _WHISPER = 'whisper-' + lyrics.MODEL_NAME
 LEARN = learn.Learner(HOME / 'learn.json')     # Selbst-Lernen (offline)
 LYRICS = lyrics.Lyrics(MODEL_DIR / _WHISPER if (MODEL_DIR / _WHISPER / 'model.bin').is_file() else HOME / 'models' / _WHISPER)
+SUBM = subs.SubModel(HOME / 'models')           # großes Untertitel-Modell (Download auf Wunsch)
+SUB_JOBS = {}      # Untertitel: id -> {state, percent, phase, step, result, error}
 HL_JOBS = {}       # Stellensuche: id -> {state, percent, phase, result, error}
 HL_CACHE = {}      # (Song-Pfad, mtime) -> Analyse bzw. Songtext
 
@@ -1115,6 +1118,8 @@ def ai_cleanup():
         DEPTH.sess = None
     if not any(h.get('state') == 'läuft' for h in HL_JOBS.values()):
         LYRICS.model = None                      # Songtext-KI lädt beim nächsten Mal von selbst neu
+        if not any(h.get('state') == 'läuft' for h in SUB_JOBS.values()):
+            SUBM.model = None
     HL_CACHE.clear()
     import gc
     gc.collect()
@@ -1286,6 +1291,63 @@ def highlight_job(jid, audio, length, with_lyrics):
         j.update(state='fehler', error=str(ex) or 'Unbekannter Fehler')
 
 
+SUB_STEPS = ['Gesang betonen', 'Gesang hören', 'Text wortgenau ausrichten', 'Unsichere Zeilen nachschärfen', 'Prüfen', 'Dateien schreiben']
+SUB_RANGE = [(0, 8), (8, 62), (62, 72), (72, 88), (88, 93), (93, 100)]
+SUB_CACHE = {}     # Song-Schlüssel -> Ergebnis (für Speichern/Bearbeiten)
+
+
+def subs_out_dir():
+    return Path(load_config().get('outdir') or default_outdir()) / 'Untertitel'
+
+
+def subs_job(jid, audio, texts, opts):
+    """Untertitel erstellen (Hintergrund-Thread): hören -> ausrichten -> nachschärfen -> prüfen -> schreiben."""
+    j = SUB_JOBS[jid]
+
+    def prog(step, frac):
+        a, b = SUB_RANGE[step]
+        j.update(step=step, phase=SUB_STEPS[step] + ' …', percent=int(a + (b - a) * max(0.0, min(1.0, frac))))
+    try:
+        import numpy as np
+        p = Path(audio['path'])
+        prog(0, 0.0)
+        cmd = [FFMPEG, '-v', 'error', '-nostdin', '-i', str(p), '-vn']
+        if opts.get('vocal', True):
+            cmd += ['-af', subs.VOCAL_FILTER]
+        else:
+            cmd += ['-ac', '1']
+        r = run(cmd + ['-ar', '16000', '-f', 's16le', '-'], timeout=900)
+        if r.returncode:
+            raise RuntimeError('Song konnte nicht gelesen werden')
+        pcm = np.frombuffer(r.stdout, np.int16).astype(np.float32) / 32768.0
+        prog(0, 1.0)
+        big = opts.get('model') != 'base' and SUBM.ok()
+        if opts.get('model') == 'turbo' and not SUBM.ok():
+            raise RuntimeError('Das große Untertitel-Modell ist noch nicht geladen.')
+        if not big and not LYRICS.model_ok():
+            raise RuntimeError('Es ist kein Erkennungs-Modell vorhanden.')
+        with (SUBM.lock if big else LYRICS.lock):
+            model = SUBM.load() if big else LYRICS.load()
+            res = subs.run(model, pcm, texts, (opts.get('lang') or '').lower()[:2], prog, LEARN.hotwords(), refine_model=model)
+        prog(4, 1.0)
+        prog(5, 0.0)
+        res['model'] = 'turbo' if big else 'base'
+        res['name'] = Path(audio.get('name') or p.name).stem
+        res['duration'] = round(len(pcm) / 16000, 1)
+        j.update(result=res)
+        paths = subs_write(res, res['name'])
+        res['files'] = paths
+        SUB_CACHE[song_key(audio)] = res
+        j.update(state='fertig', percent=100, step=6, phase='Fertig')
+    except Exception as ex:  # noqa: BLE001
+        j.update(state='fehler', error=str(ex) or 'Unbekannter Fehler')
+
+
+def subs_write(res, stem):
+    langs = list(res['texts'].keys())
+    return subs.write_files(subs_out_dir(), stem, langs, res['lines'], res['texts'])
+
+
 def ai_info():
     if not mark or mark.cv2 is None:
         return {'tools': False, 'model': False, 'text': 'KI-Helfer nicht verfügbar (OpenCV fehlt)'}
@@ -1454,6 +1516,12 @@ class Handler(BaseHTTPRequestHandler):
         LAST_PING[0] = time.time()
         if path == '/api/lyrics/status':
             return self.send_json(200, LYRICS.status())
+        if path == '/api/subs/status':
+            return self.send_json(200, {'turbo': SUBM.status(), 'base': LYRICS.model_ok(), 'lib': LYRICS.lib_ok(), 'dir': str(subs_out_dir())})
+        m = re.fullmatch(r'/api/subs/([0-9a-f]+)', path)
+        if m:
+            j = SUB_JOBS.get(m.group(1))
+            return self.send_json(200 if j else 404, j or {'error': 'Unbekannter Auftrag'})
         m = re.fullmatch(r'/api/highlight/([0-9a-f]+)', path)
         if m:
             j = HL_JOBS.get(m.group(1))
@@ -1615,6 +1683,64 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     tmp.unlink(missing_ok=True)
             data = self.body_json()
+            if path == '/api/subs/download':
+                if not LYRICS.lib_ok():
+                    return self.send_json(400, {'error': 'Die Erkennung ist in diesem Programm nicht enthalten.'})
+                SUBM.download()
+                return self.send_json(200, SUBM.status())
+            if path == '/api/subs/start':
+                a = STAGED.get(data.get('audio') or '')
+                if not a or a.get('kind') != 'audio':
+                    return self.send_json(400, {'error': 'Zuerst einen Song hineinziehen.'})
+                if highlight.np is None or not LYRICS.lib_ok():
+                    return self.send_json(400, {'error': 'Die Erkennung ist nicht verfügbar.'})
+                texts = {str(k)[:5].lower(): str(v)[:20000] for k, v in (data.get('texts') or {}).items() if str(v).strip()}
+                if any(h.get('state') == 'läuft' for h in SUB_JOBS.values()):
+                    return self.send_json(400, {'error': 'Es läuft schon eine Untertitel-Erstellung.'})
+                jid = secrets.token_hex(6)
+                SUB_JOBS[jid] = {'state': 'läuft', 'percent': 0, 'phase': 'Start …', 'step': 0, 'result': None, 'error': ''}
+                opts = {'model': data.get('model') or 'auto', 'vocal': bool(data.get('vocal', True)), 'lang': data.get('lang') or ''}
+                threading.Thread(target=subs_job, args=(jid, a, texts, opts), daemon=True).start()
+                return self.send_json(200, {'id': jid})
+            if path == '/api/subs/save':
+                a = STAGED.get(data.get('audio') or '')
+                if not a:
+                    return self.send_json(400, {'error': 'Der Song ist nicht mehr geladen.'})
+                res = SUB_CACHE.get(song_key(a))
+                if not res:
+                    return self.send_json(400, {'error': 'Es gibt noch keine Untertitel für diesen Song.'})
+                new, texts = [], {k: [] for k in res['texts']}
+                for l in data.get('lines') or []:
+                    try:
+                        st = None if l.get('start') is None else round(float(l['start']), 2)
+                        en = None if l.get('end') is None else round(float(l['end']), 2)
+                    except (TypeError, ValueError):
+                        continue
+                    new.append({'start': st, 'end': en, 'include': bool(l.get('include', True))})
+                    for k in texts:
+                        texts[k].append(str((l.get('texts') or {}).get(k, ''))[:300].strip())
+                if not new:
+                    return self.send_json(400, {'error': 'Keine Zeilen zum Speichern.'})
+                prim = res['primary']
+                old_prim = [L['text'] for L in res['lines']]
+                for x, t in zip(new, texts.get(prim, [])):
+                    x['text'] = t
+                res['lines'], res['texts'] = new, texts
+                paths = subs_write(res, res['name'])
+                res['files'] = paths
+                learned = []
+                try:        # Korrekturen am Haupttext merken (wie „Text korrigieren“)
+                    olds = [{'text': t} for t in old_prim]
+                    news = [{'start': x['start'] or 0, 'end': x['end'] or 0, 'text': t} for x, t in zip(new, texts.get(prim, [])) if t]
+                    learned = LEARN.lyrics_fix(song_key(a), olds, news)
+                except Exception:  # noqa: BLE001
+                    pass
+                return self.send_json(200, {'files': paths, 'learned': learned})
+            if path == '/api/subs/open':
+                d = subs_out_dir()
+                d.mkdir(parents=True, exist_ok=True)
+                show_in_folder(d)
+                return self.send_json(200, {'ok': True})
             if path == '/api/lyrics/download':
                 if not LYRICS.lib_ok():
                     return self.send_json(400, {'error': 'Die Songtext-Erkennung ist in diesem Programm nicht enthalten.'})

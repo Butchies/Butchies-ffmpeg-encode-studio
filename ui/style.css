@@ -792,3 +792,65 @@ body.kiwin .brand small{display:none}
 .ram-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .ram-list{display:grid;gap:6px}
 .ram-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+
+/* ---------- Untertitel-KI (1.12.0) ---------- */
+#subDlg{width:min(1360px,calc(100vw - 24px))}
+#subDlg .dlg{max-height:calc(100vh - 28px);overflow:auto}
+.sb-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1000px){.sb-grid{grid-template-columns:1fr}}
+.sb-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sb-card{padding:14px 16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;min-width:0}
+.sb-card h3{margin:0;font:700 15px var(--fh);display:flex;align-items:center;gap:9px}
+.sb-card h3 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(110deg,var(--a),var(--b));color:var(--on);font-size:12px}
+.sb-badge{margin-left:auto;font:700 11px var(--fb);padding:3px 10px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.sb-texts{display:flex;flex-direction:column;gap:10px}
+.sb-tx-head{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.sb-tx-head select{min-height:32px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit}
+.sb-tx-head .cnt{margin-left:auto}
+.sb-tx-head button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1}
+.sb-ta{width:100%;min-height:120px;resize:vertical;padding:9px 11px;border-radius:11px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--text);font:500 13px/1.55 var(--fm)}
+.sb-ta:focus{outline:none;border-color:var(--a)}
+.sb-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sb-model{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
+.sb-model .sb-mrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sb-steps{display:flex;flex-direction:column;gap:7px}
+.sb-step{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:11px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,transparent);font-size:13px}
+.sb-step .ic{width:20px;text-align:center}
+.sb-step small{margin-left:auto;color:var(--muted);font-size:11.5px}
+.sb-step.run{border-color:var(--a)}.sb-step.done .ic{color:var(--ok)}
+.sb-tl{position:relative;height:42px;border-radius:11px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,#000);overflow:hidden}
+.sb-seg{position:absolute;top:6px;bottom:6px;border-radius:5px;background:color-mix(in srgb,var(--a) 32%,transparent);border:1px solid var(--a);cursor:pointer}
+.sb-seg.w{background:color-mix(in srgb,var(--warn) 30%,transparent);border-color:var(--warn)}
+.sb-seg.off{opacity:.35}
+.sb-play{position:absolute;top:0;bottom:0;width:2px;background:var(--b);box-shadow:0 0 10px var(--glow);left:0;pointer-events:none}
+.sb-note{padding:9px 12px;border-radius:11px;background:color-mix(in srgb,var(--warn) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);font-size:12.5px}
+.sb-tablewrap{max-height:46vh;overflow:auto;border-radius:11px}
+.sb-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.sb-tbl th{position:sticky;top:0;z-index:1;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 6px;background:color-mix(in srgb,var(--bg) 92%,var(--a) 8%);border-bottom:1px solid var(--line)}
+.sb-tbl td{padding:5px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+.sb-tbl tr.cur td{background:color-mix(in srgb,var(--a) 14%,transparent)}
+.sb-tbl tr.warn td{background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.sb-tbl tr.off td{opacity:.5}
+.sb-tbl input[type=text]{width:100%;padding:6px 7px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text);font:500 13px var(--fb)}
+.sb-tbl input[type=text]:hover,.sb-tbl input[type=text]:focus{border-color:var(--line);background:color-mix(in srgb,var(--bg) 60%,transparent);outline:none}
+.sb-tbl input.t{width:74px;font:600 12px var(--fm);color:var(--b)}
+.sb-tbl .acts{display:flex;gap:3px;white-space:nowrap}
+.sb-tbl .acts button{min-width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;font-size:12px}
+.sb-flag{display:inline-block;font:700 11px var(--fb);padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn);white-space:nowrap}
+.sb-ok{display:inline-block;font:700 11px var(--fb);padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.sb-said{display:block;font-size:11.5px;color:var(--muted);padding:2px 7px}
+.sb-said b{color:var(--warn)}
+.sb-said a{text-decoration:underline;cursor:pointer;margin-left:6px}
+.sb-files{display:flex;gap:8px;flex-wrap:wrap}
+.sb-file{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel);font:600 12.5px var(--fm)}
+.sb-file b{color:var(--ok)}
+.sb-ph{border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:var(--muted)}
+.sb-tbl td.c1{width:34px;text-align:center}.sb-tbl td.c1 input{display:block;margin:6px auto 0}
+.sb-tbl td.c2{width:86px}.sb-tbl td.c2 input.t{width:80px;display:block;margin-bottom:2px}
+.sb-tbl td.c3{width:112px}.sb-tbl td.c3 .sb-flag,.sb-tbl td.c3 .sb-ok{display:block;text-align:center;margin-bottom:5px}
+.sb-tbl td.c3 .acts{justify-content:center}
+.sb-tbl th:first-child{text-align:center}
+[data-theme=light] .sb-flag,[data-theme=bluewhite] .sb-flag{color:#8a4b00;background:rgba(255,170,30,.28)}
+[data-theme=light] .sb-said b,[data-theme=bluewhite] .sb-said b{color:#8a4b00}
+[data-theme=light] .sb-ok,[data-theme=bluewhite] .sb-ok{color:#0b7a4b}
+[data-theme=light] .sb-tbl input.t,[data-theme=bluewhite] .sb-tbl input.t{color:var(--a)}
