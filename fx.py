@@ -894,7 +894,7 @@ def _graph_core(s, W, H, fps, dur, info, chain, cmdfile=None):
         parts.append('%s%s%sremap=fill=black,format=gray%s' % (raw, xm, ym, G))
     else:
         ops = info['ops']
-        K = max(1, min(4, int(round(math.sqrt(16e6 / max(bw * bh, 1))))))      # Oversampling für ruckelfreie Bewegung
+        K = max(2, min(4, int(round(math.sqrt(16e6 / max(bw * bh, 1))))))      # Oversampling für ruckelfreie Bewegung
         ls = [lab() for _ in ops]
         parts.append('%s,split=%d%s' % (still(inp['field'], 'gray'), len(ops), ''.join(ls)) if len(ops) > 1 else
                      '%s%s' % (still(inp['field'], 'gray'), ls[0]))
