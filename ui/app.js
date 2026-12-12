@@ -31,6 +31,7 @@ const FITS = [
 ];
 const ENC_SUB = { auto: 'nimmt die Grafikkarte, sonst die CPU',  x264: 'CPU · beste Kompatibilität', x265: 'CPU · kleinere Datei', nvenc: 'NVIDIA-Grafikkarte', qsv: 'Intel-Grafik', amf: 'AMD-Grafikkarte' };
 const ENC_NAME = { auto: 'Automatisch',  x264: 'H.264', x265: 'H.265 / HEVC', nvenc: 'NVENC', qsv: 'Quick Sync', amf: 'AMD AMF' };
+const FADE_STD = [2, 3];
 const PRESETS = [['Aus', 0, 0], ['Sanft · 1 s', 1, 1], ['Standard · 2 / 3 s', 2, 3], ['Lang · 5 s', 5, 5]];
 const ICON = {
   music: '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
@@ -162,7 +163,7 @@ function autoLabel() {
 const encLabel = id => id === 'auto' ? (S.info && S.info.hw_done ? ENC_NAME[S.info.auto_enc] + ' (auto)' : 'Automatisch') : ENC_NAME[id];
 function renderSeg(sel, key) { $$('button', $(sel)).forEach(b => b.setAttribute('aria-pressed', String(String(S.settings[key]) === b.dataset.v))) }
 $$('#colorSeg button').forEach(b => b.onclick = () => set('color', b.dataset.v));
-PRESETS.forEach(([n, a, b]) => $('#presets').append(el('button', { type: 'button', onclick: () => { S.settings.fadeIn = a; S.settings.fadeOut = b; changed('fade') } }, n)));
+PRESETS.forEach(([n, a, b]) => $('#presets').append(el('button', { type: 'button', 'data-fi': a, 'data-fo': b, 'aria-pressed': 'false', onclick: () => { S.settings.fadeIn = a; S.settings.fadeOut = b; changed('fade') } }, n)));
 $('#fadeIn').oninput = e => set('fadeIn', +e.target.value);
 $('#fadeOut').oninput = e => set('fadeOut', +e.target.value);
 $('#target').onchange = e => set('target', e.target.value);
@@ -1693,7 +1694,9 @@ $('#lyrSave').onclick = async () => {
 };
 function playHl(sg) {
   if (!S.audio) return;
-  aud.currentTime = sg.start; HL.stopAt = sg.end; aud.play().catch(() => {});
+  HL.stopAt = sg.end; liveAudio(); if (LIVE.ctx && LIVE.ctx.state === 'suspended') LIVE.ctx.resume();
+  const go = () => { aud.currentTime = sg.start; aud.play().catch(() => {}) };
+  if (aud.readyState >= 1) go(); else aud.addEventListener('loadedmetadata', go, { once: true });
 }
 setTimeout(() => {                                   // der Audio-Player wird weiter unten angelegt
   aud.addEventListener('timeupdate', () => { if (HL.stopAt && aud.currentTime >= HL.stopAt) { aud.pause(); HL.stopAt = 0 } });
@@ -1773,6 +1776,7 @@ function changed(what) {
   renderLife(); renderFormats(); renderFits(); renderFps(); renderEnc(); renderSeg('#colorSeg', 'color'); renderViz(); renderFx(); renderShort(); renderAi(); foldSummaries(); kiSend();
   if (what === 'image' || what === 'fmt' || what === 'fit' || what === 'audio') aiInfo();
   $('#fadeIn').value = s.fadeIn; $('#fadeOut').value = s.fadeOut;
+  $$('#presets button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.fi === +s.fadeIn && +b.dataset.fo === +s.fadeOut)));
   $('#fiVal').textContent = secDe(s.fadeIn); $('#foVal').textContent = secDe(s.fadeOut);
   $('#lgIn').textContent = secDe(s.fadeIn); $('#lgOut').textContent = secDe(s.fadeOut);
   $('#target').value = s.target; $('#quality').value = s.quality;
@@ -1894,6 +1898,9 @@ aud.ontimeupdate = () => {
   $('#tNow').textContent = mmss(aud.currentTime);
   if (document.activeElement !== $('#seek')) $('#seek').value = Math.round(aud.currentTime / total * 1000);
   const head = $('#tlHead'); head.style.display = 'block'; head.style.left = (aud.currentTime / total * 100) + '%';
+  if (HL.stopAt) {            // „Anhören“ einer Stelle: frei abspielen, ohne die gewählte Zeit/Fades (sonst stoppte es sofort)
+    aud.volume = 1; $('#fadeVeil').style.opacity = 0; return;
+  }
   if (!S.meta) return;
   const rel = aud.currentTime - S.meta.start, d = S.meta.duration, s = S.settings, past = freeListen() && rel > d;
   $('#timeChip').textContent = `${mmss(Math.max(0, rel))} / ${mmss(d)}`;
@@ -1950,6 +1957,7 @@ function stage(file, kind) {
 }
 function adopt(d, quiet) {
   S[d.kind] = d;
+  if (!quiet) { S.settings.fadeIn = FADE_STD[0]; S.settings.fadeOut = FADE_STD[1] }   // neues Lied/Bild: Fade wieder „Standard“
   if (d.kind === 'audio') { aud.src = '/api/file/' + d.token; $('#playBtn').disabled = false; $('#seek').disabled = false; $('#tDur').textContent = mmss(d.info.duration); S.outEdited = false; loadWave() }
   drawFiles(); if (!quiet) changed(d.kind); else if (d.kind === 'image') refreshStill();
   if (d.kind === 'image' && !quiet) offerStyle();
@@ -2241,6 +2249,7 @@ applyTheme(S.theme);
     applyTheme(info.theme); document.body.classList.remove('theme-wait');
     fillTransitions(info.transitions || []);
     S.settings = info.settings; S.outdir = info.outdir; showDir();
+    S.settings.fadeIn = FADE_STD[0]; S.settings.fadeOut = FADE_STD[1];   // beim Start immer „Standard · 2 / 3 s“
     S.presets = info.presets || []; renderPresets();
     MK.mode = modeFromSettings(); if (S.settings.vizShape === 'mask') loadMaskFromServer(S.settings.vizMask, 'viz');
     if (S.settings.fxArea === 'mask') loadMaskFromServer(S.settings.fxMask, 'fx');
