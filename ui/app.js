@@ -1957,7 +1957,8 @@ function stage(file, kind) {
 }
 function adopt(d, quiet) {
   S[d.kind] = d;
-  if (!quiet) { S.settings.fadeIn = FADE_STD[0]; S.settings.fadeOut = FADE_STD[1] }   // neues Lied/Bild: Fade wieder „Standard“
+  if (!quiet) { S.settings.fadeIn = FADE_STD[0]; S.settings.fadeOut = FADE_STD[1] }
+  if (!quiet && d.kind === 'audio') { S.settings.start = '0:00'; S.settings.end = ''; $('#tStart').value = ''; $('#tEnd').value = '' }   // neuer Song: ganzer Song   // neues Lied/Bild: Fade wieder „Standard“
   if (d.kind === 'audio') { aud.src = '/api/file/' + d.token; $('#playBtn').disabled = false; $('#seek').disabled = false; $('#tDur').textContent = mmss(d.info.duration); S.outEdited = false; loadWave() }
   drawFiles(); if (!quiet) changed(d.kind); else if (d.kind === 'image') refreshStill();
   if (d.kind === 'image' && !quiet) offerStyle();
@@ -2250,6 +2251,7 @@ applyTheme(S.theme);
     fillTransitions(info.transitions || []);
     S.settings = info.settings; S.outdir = info.outdir; showDir();
     S.settings.fadeIn = FADE_STD[0]; S.settings.fadeOut = FADE_STD[1];   // beim Start immer „Standard · 2 / 3 s“
+    S.settings.start = '0:00'; S.settings.end = '';                     // beim Start immer der ganze Song
     S.presets = info.presets || []; renderPresets();
     MK.mode = modeFromSettings(); if (S.settings.vizShape === 'mask') loadMaskFromServer(S.settings.vizMask, 'viz');
     if (S.settings.fxArea === 'mask') loadMaskFromServer(S.settings.fxMask, 'fx');
